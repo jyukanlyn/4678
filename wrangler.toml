@@ -1,0 +1,11 @@
+name = "kantrpg"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kantrpg-db"
+database_id = "39d3eca1-6114-469d-826a-1c07491e103a"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"

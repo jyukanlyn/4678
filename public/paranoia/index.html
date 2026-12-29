@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>妄想症 PARANOIA 2PL 跑團工具台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 淺色：中間調暖色，不用純黑／純白 */
+  --bg:#f0ece1;
+  --panel:#fbf9f1;
+  --panel2:#f4f0e4;
+  --field:#fffdf6;
+  --ink:#4a4438;           /* 主文字：暖深灰 */
+  --muted:#716857;         /* 次要文字 */
+  --label:#665e4f;         /* 欄位標籤 */
+  --placeholder:#7a7261;
+  --line:#57503f;          /* 框線 */
+  --soft:#c7bfa9;
+  --red:#b84334;           /* 紅底 */
+  --red-dark:#96402f;
+  --red-text:#a03a2b;      /* 淺底上的紅字 */
+  --on-red:#fdf3e3;        /* 紅底上的字 */
+  --yellow:#e9ae45;        /* 黃底 */
+  --on-yellow:#43320f;     /* 黃底上的字 */
+  --yellow-on-dark:#eec27a;/* 深底上的黃字 */
+  --green-on-dark:#b9dfc2; /* 深底上的綠字 */
+  --blue:#3d6395;
+  --term:#3b362d;          /* 終端底：中炭灰，不用近黑 */
+  --term-ink:#eee3cb;      /* 終端主字 */
+  --term-muted:#cfc2a6;    /* 終端次要字 */
+  --other:#756c5d;         /* 對方角卡頭 */
+  --secret-bg:#f7e8e0;
+  --shadow:3px 3px 0 rgba(74,68,56,.45);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#26231e;--panel:#322e28;--panel2:#3a362f;--field:#2c2924;
+    --ink:#ddd3bd;--muted:#b0a58d;--label:#c2b79d;--placeholder:#9d937c;
+    --line:#cfc3a6;--soft:#5a5447;
+    --red:#c05240;--red-dark:#a84334;--red-text:#e8a08d;--on-red:#fdf3e3;
+    --yellow:#dfa63f;--on-yellow:#3d2d0e;--yellow-on-dark:#eec27a;
+    --green-on-dark:#b9dfc2;--blue:#9dbfdd;
+    --term:#211e19;--term-ink:#eee3cb;--term-muted:#c4b797;
+    --other:#6a6255;--secret-bg:#3d2f28;
+    --shadow:3px 3px 0 rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC",system-ui,sans-serif;
+  font-size:15px;line-height:1.65;
+}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;min-height:40px;color:var(--ink)}
+input,select,textarea{
+  background:var(--field);color:var(--ink);
+  -webkit-text-fill-color:var(--ink);
+  border:1.5px solid var(--soft);border-radius:4px;
+  padding:8px 11px;min-height:40px;width:100%;line-height:1.55;
+}
+input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
+select option{color:var(--ink);background:var(--field)}
+input:focus,select:focus,textarea:focus{
+  outline:2px solid var(--red);outline-offset:1px;border-color:var(--line);
+}
+textarea{resize:vertical;line-height:1.65}
+label{
+  font-size:12.5px;font-weight:700;letter-spacing:.08em;
+  color:var(--label);display:block;margin-bottom:3px;
+}
+a{color:var(--blue)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h1,h2,h3{margin:0;line-height:1.3;color:inherit}
+
+/* ---------- 頂欄 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  background:var(--term);color:var(--term-ink);
+  border-bottom:4px solid var(--red);
+}
+.topbar-in{
+  max-width:1680px;margin:0 auto;display:flex;align-items:center;
+  gap:12px;padding:11px 16px;flex-wrap:wrap;
+}
+.titlebox h1{font-size:20px;font-weight:900;letter-spacing:.04em;color:var(--term-ink)}
+.titlebox .en{
+  color:var(--yellow-on-dark);font-family:"IBM Plex Mono",monospace;
+  font-size:15px;letter-spacing:.14em;
+}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.save-state{
+  font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;
+  color:var(--green-on-dark);background:rgba(185,223,194,.12);
+  border:1px solid #7d9a82;padding:6px 9px;border-radius:4px;
+}
+
+/* ---------- 按鈕：每種都明定字色 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);
+  font-weight:700;letter-spacing:.04em;padding:8px 15px;border-radius:4px;
+  text-decoration:none;box-shadow:2px 2px 0 rgba(74,68,56,.4);
+  transition:transform .08s ease,box-shadow .08s ease,filter .15s ease;
+}
+.btn:hover{filter:brightness(.97)}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(74,68,56,.4)}
+.btn.red{background:var(--red);color:var(--on-red);border-color:var(--red-dark)}
+.btn.yellow{background:var(--yellow);color:var(--on-yellow);border-color:#9a711f}
+.btn.dark{background:var(--term);color:var(--term-ink);border-color:#211e19}
+.btn.small{padding:6px 11px;font-size:13px;min-height:36px}
+button:disabled,.btn:disabled{
+  background:var(--panel2);color:var(--muted);
+  border-color:var(--soft);cursor:not-allowed;box-shadow:none;
+}
+
+.hazard{
+  height:7px;
+  background:repeating-linear-gradient(45deg,var(--yellow) 0 14px,#4a4438 14px 28px);
+}
+
+/* ---------- 狀態列 ---------- */
+.status-strip{
+  max-width:1680px;margin:0 auto;padding:14px 16px 0;
+  display:flex;gap:10px;flex-wrap:wrap;
+}
+.stat{
+  background:var(--panel);color:var(--ink);
+  border:2px solid var(--line);border-radius:4px;
+  padding:8px 14px;display:flex;align-items:baseline;gap:9px;
+  box-shadow:var(--shadow);
+}
+.stat b{font-size:17px;color:var(--ink)}
+.stat span{font-size:12.5px;color:var(--muted);font-weight:700;letter-spacing:.08em}
+
+/* ---------- 朋友電腦報到須知 ---------- */
+.orientation-wrap{max-width:1680px;margin:0 auto;padding:14px 16px 0}
+.orientation-guide {
+  margin: 0 0 14px;
+  border: 1px solid var(--soft);
+  border-left: 5px solid var(--red);
+  border-radius: 6px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.orientation-wrap .orientation-guide { margin: 0; }
+.orientation-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--label);
+  list-style: none;
+  user-select: none;
+}
+.orientation-guide summary::-webkit-details-marker { display: none; }
+.orientation-guide summary::after { content: "收合 ▲"; font-size: 12px; font-weight: 700; opacity: 0.75; }
+.orientation-guide:not([open]) summary::after { content: "展開 ▼"; }
+.orientation-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--soft);
+}
+.orientation-col { padding-top: 10px; font-size: 13px; line-height: 1.6; }
+.orientation-col h3 { margin: 0 0 6px; font-size: 13px; font-weight: 900; color: var(--red-text); }
+.orientation-col ul { margin: 0; padding-left: 18px; }
+.orientation-col li { margin-bottom: 4px; }
+@media (max-width: 780px) { .orientation-body { grid-template-columns: 1fr; } }
+
+/* ---------- 版面與面板 ---------- */
+.board{
+  max-width:1680px;margin:0 auto;padding:14px 16px 32px;
+  display:grid;gap:16px;
+  grid-template-columns:360px minmax(0,1fr) 400px;align-items:start;
+}
+.col{display:grid;gap:16px;min-width:0}
+.panel{
+  background:var(--panel);color:var(--ink);
+  border:2px solid var(--line);border-radius:6px;
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.panel-head{
+  display:flex;align-items:center;gap:9px;
+  background:var(--term);color:var(--term-ink);padding:10px 14px;
+}
+.panel-head h2{font-size:15.5px;font-weight:900;letter-spacing:.05em;color:var(--term-ink)}
+.panel-head .code{
+  font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:700;
+  letter-spacing:.14em;color:var(--yellow-on-dark);
+  background:rgba(238,194,122,.1);
+  border:1px solid #9a7f45;padding:2px 7px;border-radius:3px;
+}
+.panel-head .spacer{flex:1}
+.panel-body{padding:15px;display:grid;gap:12px;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.hint{font-size:12.5px;color:var(--muted)}
+.topbar .hint,.panel-head .hint,.broadcast .hint,
+.dice-result .hint,.log-entry.t-computer .hint{color:var(--term-muted)}
+.topbar label,.panel-head label{color:var(--term-muted)}
+
+/* ---------- 開團引導框 ---------- */
+.start-guide{
+  background:var(--panel2);
+  border:1.5px solid var(--soft);
+  border-left:5px solid var(--yellow);
+  border-radius:5px;
+  padding:10px 12px;
+  display:grid;
+  gap:8px;
+  font-size:12.5px;
+  color:var(--ink);
+  line-height:1.6;
+}
+.start-guide b{color:var(--red-text)}
+
+/* ---------- 朋友電腦廣播 ---------- */
+.broadcast{
+  background:var(--term);color:var(--term-ink);
+  border:2px solid #2a2620;border-radius:5px;
+  padding:13px 15px;line-height:1.75;
+}
+.broadcast::before{
+  content:"朋友電腦廣播 FRIEND COMPUTER";
+  display:block;font-family:"IBM Plex Mono",monospace;
+  font-size:10.5px;font-weight:700;letter-spacing:.18em;
+  color:var(--yellow-on-dark);margin-bottom:5px;
+}
+
+/* ---------- 角卡 ---------- */
+.member{
+  border:2px solid var(--line);border-radius:6px;
+  background:var(--panel);color:var(--ink);overflow:hidden;
+}
+.member-head{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 13px;background:var(--red);color:var(--on-red);
+  border-bottom:2px solid var(--red-dark);
+}
+.member-head.other{background:var(--other);color:#fdf6e7;border-bottom-color:#57503f}
+.member-head input{
+  background:transparent;border:none;color:var(--on-red);
+  -webkit-text-fill-color:var(--on-red);
+  font-weight:900;font-size:16px;letter-spacing:.03em;
+  padding:2px;min-height:0;
+}
+.member-head.other input{color:#fdf6e7;-webkit-text-fill-color:#fdf6e7}
+.member-head input:focus{outline:1px dashed rgba(253,243,227,.8);outline-offset:2px}
+.member-head label{color:var(--on-red)}
+.role-chip{
+  font-size:11.5px;font-weight:900;letter-spacing:.06em;color:#fdf6e7;
+  background:rgba(0,0,0,.32);padding:3px 9px;border-radius:3px;white-space:nowrap;
+}
+.member-body{padding:13px;display:grid;gap:10px;color:var(--ink)}
+.secret-box{
+  border:2px dashed var(--red);border-radius:5px;padding:11px 13px;
+  background:var(--secret-bg);color:var(--ink);
+  display:grid;gap:8px;
+}
+.secret-box label{color:var(--red-text)}
+.lock{
+  font-family:"IBM Plex Mono",monospace;font-size:12.5px;
+  color:var(--red-text);font-weight:700;letter-spacing:.05em;
+}
+
+.skill-chips{display:flex;flex-wrap:wrap;gap:6px}
+.skill-chip{
+  border:1.5px solid var(--soft);background:var(--panel2);color:var(--ink);
+  border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;
+}
+.skill-chip b{color:var(--red-text);font-family:"IBM Plex Mono",monospace}
+
+/* ---------- 擲骰 ---------- */
+.dice-result{
+  display:flex;align-items:center;gap:15px;
+  background:var(--term);color:var(--term-ink);
+  border:2px solid #2a2620;border-radius:5px;padding:13px 15px;
+}
+.die-face{
+  width:64px;height:64px;flex:none;display:grid;place-items:center;
+  background:var(--red);color:var(--on-red);border:3px solid var(--term-ink);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  font-family:"IBM Plex Mono",monospace;font-size:26px;font-weight:700;
+}
+.verdict{font-size:18px;font-weight:900;letter-spacing:.03em;color:var(--term-ink)}
+.detail{font-size:12.5px;color:var(--term-muted);font-family:"IBM Plex Mono",monospace}
+
+/* ---------- 團錄 ---------- */
+.log-list{
+  height:min(54vh,520px);overflow-y:auto;
+  display:grid;gap:8px;align-content:start;padding-right:2px;
+}
+.log-entry{
+  border:1.5px solid var(--soft);border-radius:5px;
+  padding:9px 12px;background:var(--panel2);color:var(--ink);
+  font-size:14px;line-height:1.7;overflow-wrap:anywhere;
+}
+.log-entry .meta{
+  display:flex;gap:8px;font-size:11.5px;color:var(--muted);
+  font-family:"IBM Plex Mono",monospace;margin-bottom:3px;letter-spacing:.04em;
+}
+.log-entry.t-computer{background:var(--term);color:var(--term-ink);border-color:#2a2620}
+.log-entry.t-computer .meta{color:var(--term-muted)}
+.log-entry.t-dice{border-left:6px solid var(--blue)}
+.log-entry.t-accuse{border-left:6px solid var(--red)}
+.log-entry.ch-private{border:1.5px dashed var(--red);background:var(--secret-bg);color:var(--ink)}
+.record{
+  background:var(--panel2);color:var(--ink);
+  border:1.5px solid var(--soft);border-left:6px solid var(--red);
+  border-radius:5px;padding:9px 12px;font-size:13.5px;line-height:1.7;
+}
+
+@media (max-width:1200px){.board{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .orientation-wrap{padding:12px 12px 0}
+  .board{padding:12px 12px 28px}
+  .status-strip{padding:12px 12px 0}
+  .grid2{grid-template-columns:1fr}
+  .stat{flex:1 1 42%}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="titlebox">
+      <h1>妄想症 <span class="en">PARANOIA 2PL</span></h1>
+    </div>
+    <div class="top-actions">
+      <span id="roomBadge" class="save-state">ROOM: --</span>
+      <span id="roleBadge" class="save-state">ROLE: --</span>
+      <span id="syncState" class="save-state">同步中...</span>
+      <a class="btn small yellow" href="/">回總入口</a>
+      <button id="refreshBtn" class="btn small dark" type="button">立即同步</button>
+    </div>
+  </div>
+</header>
+<div class="hazard"></div>
+
+<section class="status-strip">
+  <div class="stat"><span>場景</span><b id="sceneTitle">--</b></div>
+  <div class="stat"><span>強制幸福度</span><b id="happyVal">--%</b></div>
+  <div class="stat"><span>我的複製人</span><b id="myClone">1</b></div>
+  <div class="stat"><span>我的叛國點</span><b id="myTreason">1/20</b></div>
+  <div class="stat"><span>我的反叛點</span><b id="myPerv">25</b></div>
+</section>
+
+<div class="orientation-wrap">
+  <details id="orientationGuide" class="orientation-guide" open>
+    <summary>朋友電腦報到須知（公開目標、創角步驟與行為紅線）</summary>
+    <div class="orientation-body">
+      <div class="orientation-col">
+        <h3>公開目標</h3>
+        <ul>
+          <li><strong>忠誠義務：</strong>服從朋友電腦指示、執行簡報任務，並找出與清除叛徒。</li>
+          <li><strong>生存原則：</strong>保持快樂與微笑，在完成任務的同時活下去並蒐集證據。</li>
+          <li><strong>開局狀態：</strong>紅權限、叛國點 1/20、反叛點 25、本尊含備用複製人共 6 具。</li>
+        </ul>
+      </div>
+      <div class="orientation-col">
+        <h3>創角步驟</h3>
+        <ul>
+          <li><strong>代號命名：</strong>格式為「名字-R-三碼區碼-複製人編號」。</li>
+          <li><strong>基礎技能：</strong>自訂 40 點（單項 4–10）或隨機；能量武器為暴力 + 4。</li>
+          <li><strong>抽籤與職責：</strong>依序擲出服務部門、專長與弱點、怪癖、裝備與職責。</li>
+          <li><strong>儲存開局：</strong>儲存角卡並確認機密欄後，再按開場簡報按鈕。</li>
+        </ul>
+      </div>
+      <div class="orientation-col">
+        <h3>行為紅線</h3>
+        <ul>
+          <li><strong>禁止洩密：</strong>公開頻道勿自爆變異能力、秘密結社或秘密技能。</li>
+          <li><strong>禁止談論規則：</strong>公開質疑朋友電腦或詢問隱藏屬性皆屬叛國。</li>
+          <li><strong>禁止無證指控：</strong>無證據舉報隊友會反噬自身叛國點。</li>
+          <li><strong>保護權杖：</strong>勿公開張貼個人專屬房間連結。</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+</div>
+
+<main class="board">
+  <!-- 左欄：廣播、檢定、指控 -->
+  <div class="col">
+    <section class="panel">
+      <div class="panel-head"><h2>朋友電腦廣播</h2><span class="code">BROADCAST</span></div>
+      <div class="panel-body">
+        <div id="broadcastBox" class="broadcast">連線中...</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>1d20 向下檢定</h2><span class="code">DICE</span></div>
+      <div class="panel-body">
+        <div class="grid2">
+          <div>
+            <label for="diceLabel">檢定項目</label>
+            <input id="diceLabel" value="能量武器">
+          </div>
+          <div>
+            <label for="diceTarget">目標值</label>
+            <input id="diceTarget" type="number" value="9" min="1" max="30">
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="pervMod">反叛點修正 (±)</label>
+            <input id="pervMod" type="number" value="0" min="-10" max="10">
+          </div>
+          <div style="display:flex;align-items:end">
+            <button id="rollBtn" class="btn red" style="width:100%" type="button">擲出 1d20</button>
+          </div>
+        </div>
+        <div class="dice-result">
+          <div id="dieFace" class="die-face">--</div>
+          <div>
+            <div id="dieVerdict" class="verdict">尚未檢定</div>
+            <div id="dieDetail" class="detail">≤ 目標值即成功｜1 大成功｜20 反噬</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>叛國指控登記</h2><span class="code">INTSEC</span></div>
+      <div class="panel-body">
+        <div class="grid2">
+          <div><label for="accTarget">指控對象</label><input id="accTarget" placeholder="對方代號"></div>
+          <div><label for="accReason">罪名</label><input id="accReason" placeholder="懷疑使用變異能力"></div>
+        </div>
+        <input id="accEvidence" placeholder="證據（影片／目擊／道具）">
+        <button id="accBtn" class="btn yellow" type="button">送出指控至 D1</button>
+        <div id="accList" style="display:grid;gap:6px"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 中欄：2PL 角卡（自動遮蔽對方機密） -->
+  <div class="col">
+    <section class="panel">
+      <div class="panel-head"><h2>故障排除小隊（2PL）</h2><span class="code">TEAM</span></div>
+      <div class="panel-body" id="teamBox"></div>
+    </section>
+  </div>
+
+  <!-- 右欄：AI 電腦對話終端機 -->
+  <div class="col">
+    <section class="panel">
+      <div class="panel-head"><h2>朋友電腦 AI GM 終端</h2><span class="code">LOG &amp; GM</span></div>
+      <div class="panel-body">
+        <div class="start-guide">
+          <div><b>開團步驟：</b>① 在中欄按「一鍵隨機生成角卡」或填寫後儲存 → ② 兩位玩家都準備好後，按下方按鈕請朋友電腦正式開場。</div>
+          <button id="startGameBtn" class="btn small yellow" type="button">建卡完成，請 AI 電腦開始任務簡報</button>
+        </div>
+        <div id="logList" class="log-list"></div>
+        <div style="border-top:2px solid var(--soft);padding-top:12px;display:grid;gap:8px">
+          <div class="row">
+            <select id="channelSelect" style="max-width:180px">
+              <option value="public">公開廣播頻道</option>
+              <option value="private">向電腦密報（私訊）</option>
+            </select>
+            <span class="hint grow">私訊只有你和 AI GM 看得到</span>
+          </div>
+          <textarea id="msgInput" rows="3" placeholder="輸入你的行動、詭辯、舉報或擲骰結果..."></textarea>
+          <div class="row">
+            <button id="sendGmBtn" class="btn red grow" type="button">送出並呼叫 AI 電腦裁定</button>
+            <button id="sendOnlyBtn" class="btn small" type="button">僅發訊息</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

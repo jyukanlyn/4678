@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KANTRPG 線上跑團控制台</title>
+  <style>
+    :root {
+      --paper: #f7f1e3;        /* 米紙底 */
+      --paper-2: #fffdf6;      /* 內頁白 */
+      --ink: #26221c;          /* 墨色 */
+      --muted: #6d6355;        /* 次要文字 */
+      --line: #ddd0b8;         /* 紙面細線 */
+      --red: #c2402a;          /* 朱紅 */
+      --red-dark: #9e3120;
+      --teal: #1e6b64;         /* 深青 */
+      --teal-soft: #e3efec;
+      --mustard: #d99a26;      /* 芥黃 */
+      --navy: #2e4a6b;         /* 藏青 */
+      --danger-bg: #fbe9e2;
+      --danger-ink: #7c2d1e;
+      --shadow: 0 18px 44px rgba(74, 58, 32, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 32px 18px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      background:
+        radial-gradient(rgba(194, 64, 42, 0.07) 1px, transparent 1.4px),
+        linear-gradient(160deg, #fbf6ea 0%, var(--paper) 55%, #f1e6d0 100%);
+      background-size: 22px 22px, 100% 100%;
+    }
+
+    /* ---------- 雜誌本體 ---------- */
+    .panel {
+      position: relative;
+      width: 100%;
+      max-width: 860px;
+      background: var(--paper-2);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      padding: 0 clamp(22px, 5vw, 52px) 36px;
+    }
+    .panel::before { /* 頂部色帶 */
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 8px;
+      background: linear-gradient(90deg, var(--red) 0 34%, var(--mustard) 34% 58%, var(--teal) 58% 82%, var(--navy) 82% 100%);
+    }
+
+    /* ---------- 刊頭 ---------- */
+    .masthead {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 30px 0 14px;
+      border-bottom: 3px double var(--ink);
+    }
+    .masthead .brand {
+      font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      font-size: clamp(2rem, 6vw, 3.1rem);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      line-height: 1;
+    }
+    .masthead .brand em {
+      font-style: normal;
+      color: var(--red);
+    }
+    .masthead .issue {
+      text-align: right;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+      line-height: 1.9;
+      white-space: nowrap;
+    }
+    .masthead .issue b { color: var(--teal); }
+
+    .kicker-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 22px 0 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: var(--muted);
+    }
+    .kicker {
+      background: var(--red);
+      color: #fff8ee;
+      padding: 3px 12px 3px 14px;
+      letter-spacing: 0.34em;
+    }
+    .kicker-row::after {
+      content: "";
+      flex: 1;
+      border-top: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      font-size: clamp(1.9rem, 5vw, 2.7rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      line-height: 1.25;
+    }
+    h1 .thin { color: var(--teal); }
+
+    p.sub {
+      margin: 0 0 28px;
+      max-width: 38em;
+      color: #4c453a;
+      font-size: 1rem;
+      line-height: 1.85;
+    }
+    p.sub strong { color: var(--red-dark); }
+
+    /* ---------- 表單欄目 ---------- */
+    .form-card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #fffef9, #fdf8ec);
+      padding: clamp(20px, 4vw, 30px);
+    }
+    .form-head {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .form-head .no {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--mustard);
+      line-height: 1;
+    }
+    .form-head .ttl {
+      font-family: "Noto Serif TC", "Songti TC", serif;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+    }
+    .form-head .en {
+      margin-left: auto;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--muted);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--teal);
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: stretch;
+    }
+
+    input, select {
+      min-height: 52px;
+      padding: 12px 16px;
+      border: 1.5px solid #c9b995;
+      border-radius: 0;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+    input::placeholder { color: #a99c83; letter-spacing: 0.04em; }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px var(--teal-soft);
+    }
+    #roomInput {
+      flex: 1 1 220px;
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+    #systemSelect {
+      flex: 1 1 210px;
+      cursor: pointer;
+    }
+
+    button {
+      min-height: 52px;
+      padding: 12px 30px;
+      border: 0;
+      border-radius: 0;
+      background: var(--red);
+      color: #fff8ee;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+    button:hover { background: var(--red-dark); }
+    button:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .hint::before {
+      content: "※ ";
+      color: var(--mustard);
+      font-weight: 900;
+    }
+
+    /* ---------- 錯誤訊息 ---------- */
+    .error {
+      display: none;
+      margin-top: 18px;
+      padding: 14px 18px;
+      border: 1px solid var(--red);
+      border-left: 6px solid var(--red);
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+    .error.show { display: block; }
+
+    /* ---------- 專屬連結（票券欄） ---------- */
+    .links {
+      display: none;
+      margin-top: 30px;
+      border-top: 3px double var(--ink);
+      padding-top: 20px;
+    }
+    .links.show { display: block; }
+    .links-title {
+      margin-bottom: 16px;
+      font-family: "Noto Serif TC", "Songti TC", serif;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      line-height: 1.6;
+    }
+    .links-title::before {
+      content: "特集付録";
+      display: inline-block;
+      margin-right: 12px;
+      padding: 2px 10px;
+      background: var(--teal);
+      color: #f2f8f6;
+      font-family: "Noto Sans TC", sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      vertical-align: 2px;
+    }
+
+    .link-item {
+      position: relative;
+      margin-top: 14px;
+      padding: 16px 20px 16px 24px;
+      border: 1.5px dashed #c9b995;
+      background: #ffffff;
+    }
+    .link-item::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 7px;
+      background: var(--red); /* PL-1 */
+    }
+    .link-item:nth-of-type(3)::before { background: var(--mustard); } /* PL-2 */
+    .link-item:nth-of-type(4)::before { background: var(--teal); }    /* GM */
+
+    .link-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .link-head span {
+      font-family: "Noto Serif TC", "Songti TC", serif;
+      font-size: 1.02rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .link-item a {
+      color: var(--navy);
+      text-decoration: none;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+    .link-item a:hover {
+      color: var(--red-dark);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .copy-btn {
+      min-height: 0;
+      padding: 6px 16px;
+      background: var(--ink);
+      color: #fdf6e7;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      box-shadow: 3px 3px 0 rgba(38, 34, 28, 0.25);
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: var(--teal); }
+    .copy-btn:active { box-shadow: 1px 1px 0 rgba(38, 34, 28, 0.25); }
+
+    /* ---------- 本機已建立房間（過刊存檔欄） ---------- */
+    .history {
+      display: none;
+      margin-top: 28px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #fffef9, #fdf8ec);
+      padding: clamp(18px, 4vw, 26px);
+    }
+    .history.show { display: block; }
+    .history .form-head {
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .history-card {
+      position: relative;
+      margin-top: 12px;
+      padding: 14px 16px 14px 20px;
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--navy);
+      background: #ffffff;
+    }
+    .history-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .history-title {
+      font-family: "Noto Serif TC", "Songti TC", serif;
+      font-size: 1.02rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+    }
+    .history-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip-link {
+      display: inline-block;
+      padding: 6px 14px;
+      border: 1.5px solid #c9b995;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .chip-link:hover {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+    .chip-link.is-pl1 { border-left: 4px solid var(--red); }
+    .chip-link.is-pl2 { border-left: 4px solid var(--mustard); }
+    .chip-link.is-gm  { border-left: 4px solid var(--teal); }
+    .del-btn {
+      min-height: 0;
+      padding: 4px 12px;
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      border: 1px solid #dfbfb6;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .del-btn:hover {
+      background: #f5d8ce;
+      border-color: var(--red);
+    }
+    .del-btn:active {
+      transform: none;
+      box-shadow: none;
+    }
+    .del-btn.local-only {
+      background: #f3eee2;
+      color: #6d6355;
+      border-color: #d5cab2;
+    }
+    .del-btn.local-only:hover {
+      background: #e8e0cc;
+      border-color: #b7a98a;
+    }
+
+    /* ---------- 頁腳 ---------- */
+    .colophon {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 34px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      color: var(--muted);
+      line-height: 2;
+    }
+    .barcode {
+      width: 118px;
+      height: 34px;
+      flex: none;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--ink) 0 2px, transparent 2px 5px,
+        var(--ink) 5px 6px, transparent 6px 10px,
+        var(--ink) 10px 13px, transparent 13px 16px,
+        var(--ink) 16px 17px, transparent 17px 21px
+      );
+      opacity: 0.75;
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 16px 10px 32px; align-items: flex-start; }
+      .masthead .issue { display: none; }
+      .row { flex-direction: column; }
+      #roomInput, #systemSelect, button { width: 100%; flex: none; }
+      .copy-btn, .del-btn { width: auto; }
+      .form-head .en { display: none; }
+      .link-head { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <header class="masthead">
+      <div class="brand">KAN<em>TRPG</em></div>
+      <div class="issue">
+        ONLINE SESSION MAGAZINE<br>
+        <b>VOL.01</b> ／ ROOM CONSOLE
+      </div>
+    </header>
+
+    <div class="kicker-row">
+      <span class="kicker">特集</span>
+      <span>オンラインセッション</span>
+    </div>
+
+    <h1>線上跑團<span class="thin">控制台</span></h1>
+    <p class="sub">建立獨立房間後，系統會產生各自綁定驗證權杖（Token）的專屬連結。請分別<strong>私下傳給兩位玩家與 GM</strong>，切勿公開張貼。建立過的房間會自動保存在這台裝置中。</p>
+
+    <section class="form-card">
+      <div class="form-head">
+        <span class="no">01</span>
+        <span class="ttl">開設新房間</span>
+        <span class="en">CREATE A ROOM</span>
+      </div>
+
+      <label for="roomInput">房間代碼與系統</label>
+      <div class="row">
+        <input id="roomInput" type="text" maxlength="20" placeholder="例如：R-07 或 ALPHA-01" autocomplete="off">
+        <select id="systemSelect">
+          <option value="paranoia">妄想症 Paranoia (2PL)</option>
+        </select>
+        <button id="createBtn" type="button">建立房間</button>
+      </div>
+      <div class="hint">房間代碼僅限 2–20 碼英數字、連字號（-）或底線（_）。</div>
+
+      <div id="errorBox" class="error" role="alert"></div>
+    </section>
+
+    <div id="linkBox" class="links"></div>
+
+    <section id="historyBox" class="history" aria-label="本機已建立房間">
+      <div class="form-head">
+        <span class="no">02</span>
+        <span class="ttl">這台裝置建立過的房間</span>
+        <span class="en">SAVED ARCHIVE</span>
+        <button id="clearHistoryBtn" type="button" class="del-btn" style="margin-left:auto">清除全部</button>
+      </div>
+      <div id="historyList"></div>
+      <div class="hint">僅儲存在目前瀏覽器（localStorage）；換裝置或清除網站資料後會消失。</div>
+    </section>
+
+    <footer class="colophon">
+      <div>
+        KANTRPG 編集部<br>
+        KEEP YOUR TOKEN PRIVATE
+      </div>
+      <div class="barcode" aria-hidden="true"></div>
+    </footer>
+  </main>
+
+  <script>
+    const ROOM_ID_RE = /^[A-Z0-9_-]{2,20}$/;
+    const STORAGE_KEY = 'kantrpg_saved_rooms_v1';
+    const MAX_SAVED = 20;
+
+    const roomInput = document.getElementById('roomInput');
+    const systemSelect = document.getElementById('systemSelect');
+    const createBtn = document.getElementById('createBtn');
+    const errorBox = document.getElementById('errorBox');
+    const linkBox = document.getElementById('linkBox');
+    const historyBox = document.getElementById('historyBox');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.add('show');
+    }
+
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.classList.remove('show');
+    }
+
+    function loadSavedRooms() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRooms(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_SAVED)));
+      } catch {
+        // 忽略無痕模式或空間已滿錯誤
+      }
+    }
+
+    function addSavedRoom(entry) {
+      const list = loadSavedRooms().filter(
+        (r) => !(r.room_id === entry.room_id && r.system === entry.system)
+      );
+      list.unshift(entry);
+      saveRooms(list);
+      renderHistory();
+    }
+
+    function removeSavedRoom(roomId, system) {
+      const list = loadSavedRooms().filter(
+        (r) => !(r.room_id === roomId && r.system === system)
+      );
+      saveRooms(list);
+      renderHistory();
+    }
+
+    function extractGmToken(gmUrl) {
+      if (!gmUrl) return '';
+      try {
+        const u = new URL(gmUrl, location.origin);
+        return (u.searchParams.get('token') || '').trim();
+      } catch {
+        return '';
+      }
+    }
+
+    async function deleteCloudRoom(room, btn) {
+      const gmToken = extractGmToken(room.urls?.gm);
+      if (!gmToken) {
+        alert('此筆紀錄缺少 GM 權杖，無法刪除雲端資料，請改用「僅移除紀錄」或至 D1 後台刪除。');
+        return;
+      }
+
+      const ok = confirm(`確定要永久刪除雲端房間「${room.room_id}」嗎？\n所有角色卡、對話紀錄與指控資料都會一併清空且無法復原！`);
+      if (!ok) return;
+
+      btn.disabled = true;
+      btn.textContent = '刪除中...';
+
+      try {
+        const sys = encodeURIComponent(room.system || 'paranoia');
+        const id = encodeURIComponent(room.room_id);
+        const res = await fetch(`/api/room?system=${sys}&room=${id}`, {
+          method: 'DELETE',
+          headers: { 'X-Player-Token': gmToken }
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok && res.status !== 404) {
+          throw new Error(data.error || `刪除失敗 (${res.status})`);
+        }
+
+        removeSavedRoom(room.room_id, room.system);
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+        btn.textContent = '刪除雲端';
+      }
+    }
+
+    function renderHistory() {
+      const list = loadSavedRooms();
+      historyList.textContent = '';
+
+      if (!list.length) {
+        historyBox.classList.remove('show');
+        return;
+      }
+
+      list.forEach((r) => {
+        const card = document.createElement('div');
+        card.className = 'history-card';
+
+        const meta = document.createElement('div');
+        meta.className = 'history-meta';
+
+        const title = document.createElement('div');
+        title.className = 'history-title';
+        title.textContent = `${r.room_id}（${r.system || 'paranoia'}）`;
+
+        const right = document.createElement('div');
+        right.className = 'history-right';
+
+        const time = document.createElement('span');
+        time.textContent = r.created_at || '';
+
+        const localDelBtn = document.createElement('button');
+        localDelBtn.type = 'button';
+        localDelBtn.className = 'del-btn local-only';
+        localDelBtn.textContent = '僅移除紀錄';
+        localDelBtn.addEventListener('click', () => removeSavedRoom(r.room_id, r.system));
+
+        const cloudDelBtn = document.createElement('button');
+        cloudDelBtn.type = 'button';
+        cloudDelBtn.className = 'del-btn';
+        cloudDelBtn.textContent = '刪除雲端';
+        cloudDelBtn.addEventListener('click', () => deleteCloudRoom(r, cloudDelBtn));
+
+        right.appendChild(time);
+        right.appendChild(localDelBtn);
+        right.appendChild(cloudDelBtn);
+        meta.appendChild(title);
+        meta.appendChild(right);
+
+        const actions = document.createElement('div');
+        actions.className = 'history-actions';
+
+        const addChip = (label, url, cls) => {
+          if (!url) return;
+          const a = document.createElement('a');
+          a.className = `chip-link ${cls}`;
+          a.href = url;
+          a.textContent = label;
+          actions.appendChild(a);
+        };
+
+        addChip('進入 PL-1', r.urls?.pl1, 'is-pl1');
+        addChip('進入 PL-2', r.urls?.pl2, 'is-pl2');
+        addChip('進入 GM', r.urls?.gm, 'is-gm');
+
+        card.appendChild(meta);
+        card.appendChild(actions);
+        historyList.appendChild(card);
+      });
+
+      historyBox.classList.add('show');
+    }
+
+    function appendLinkItem(label, relativeUrl) {
+      const fullUrl = `${location.origin}${relativeUrl}`;
+
+      const item = document.createElement('div');
+      item.className = 'link-item';
+
+      const head = document.createElement('div');
+      head.className = 'link-head';
+
+      const title = document.createElement('span');
+      title.textContent = label;
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'copy-btn';
+      copyBtn.textContent = '複製連結';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(fullUrl);
+          copyBtn.textContent = '已複製';
+          setTimeout(() => { copyBtn.textContent = '複製連結'; }, 1500);
+        } catch {
+          copyBtn.textContent = '請手動複製';
+        }
+      });
+
+      const anchor = document.createElement('a');
+      anchor.href = relativeUrl;
+      anchor.textContent = fullUrl;
+
+      head.appendChild(title);
+      head.appendChild(copyBtn);
+      item.appendChild(head);
+      item.appendChild(anchor);
+      linkBox.appendChild(item);
+    }
+
+    async function createRoom() {
+      clearError();
+      const roomId = (roomInput.value || '').trim().toUpperCase();
+      const system = systemSelect.value;
+
+      if (!ROOM_ID_RE.test(roomId)) {
+        showError('房間代碼僅限 2–20 碼英數字、- 或 _。');
+        return;
+      }
+
+      createBtn.disabled = true;
+      createBtn.textContent = '建立中...';
+      linkBox.textContent = '';
+      linkBox.classList.remove('show');
+
+      try {
+        const res = await fetch('/api/room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room_id: roomId, system })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `建立失敗 (${res.status})`);
+        }
+
+        addSavedRoom({
+          room_id: data.room_id,
+          system: data.system || system,
+          urls: data.urls || {},
+          created_at: new Date().toLocaleString('zh-Hant', { hour12: false })
+        });
+
+        const header = document.createElement('div');
+        header.className = 'links-title';
+        header.textContent = `房間 ${data.room_id} 已建立並記在這台裝置！請分別私下發送以下專屬連結：`;
+        linkBox.appendChild(header);
+
+        if (data.urls?.pl1) appendLinkItem('PL-1（隊長專屬）', data.urls.pl1);
+        if (data.urls?.pl2) appendLinkItem('PL-2（忠誠官專屬）', data.urls.pl2);
+        if (data.urls?.gm) appendLinkItem('GM（主持與全機密檢視）', data.urls.gm);
+
+        linkBox.classList.add('show');
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        createBtn.disabled = false;
+        createBtn.textContent = '建立房間';
+      }
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+      if (!confirm('確定要清除這台裝置記住的所有房間連結嗎？（不會刪除雲端 D1 的房間資料）')) return;
+      saveRooms([]);
+      renderHistory();
+    });
+
+    createBtn.addEventListener('click', createRoom);
+    roomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') createRoom();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
