@@ -323,8 +323,58 @@ button:disabled,.btn:disabled{
   border-radius:5px;padding:9px 12px;font-size:13.5px;line-height:1.7;
 }
 
+/* ---------- 創角模式 / 等待開場 ---------- */
+.mode-bar{
+  max-width:1680px;margin:0 auto;padding:14px 16px 0;
+}
+.mode-bar-in{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--panel);border:2px solid var(--line);border-radius:6px;
+  box-shadow:var(--shadow);padding:10px 14px;
+}
+.mode-bar-in b{font-size:15px}
+.mode-bar-in .hint{flex:1;min-width:200px}
+body.creation-mode .board{grid-template-columns:minmax(0,880px);justify-content:center}
+body.creation-mode .col-left,body.creation-mode .col-right{display:none}
+body.creation-mode .member.other-card{display:none}
+body.creation-mode .member.self-card{border-width:3px;box-shadow:var(--shadow)}
+.creation-progress{
+  border:2px solid var(--red);border-radius:6px;background:var(--panel2);
+  padding:11px 13px;display:grid;gap:8px;
+}
+.creation-progress h3{font-size:14.5px;font-weight:900}
+.progress-track{height:10px;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:var(--field)}
+.progress-fill{height:100%;background:var(--red);transition:width .2s ease}
+.checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:5px 12px;font-size:12.5px}
+.checklist .done{color:var(--muted)}
+.checklist .todo{font-weight:700;color:var(--red-text)}
+.checklist .opt{color:var(--muted)}
+.field-error{font-size:12.5px;font-weight:700;color:var(--red-text);margin-top:4px}
+.field-error:empty{display:none}
+.tag{
+  display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:.05em;
+  border:1px solid var(--soft);border-radius:3px;padding:0 5px;margin-left:5px;
+  color:var(--muted);vertical-align:1px;
+}
+.spec-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spec-result{font-size:12.5px;color:var(--muted)}
+.secret-skill-row{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:6px;align-items:end}
+.danger-zone{
+  border:2px dashed var(--red);border-radius:6px;padding:10px 12px;
+  display:grid;gap:7px;background:var(--secret-bg);
+}
+.danger-zone .dz-title{font-size:12.5px;font-weight:900;color:var(--red-text);letter-spacing:.06em}
+.skill-descs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.skill-descs b{color:var(--ink)}
+.mode-toggle{display:flex;gap:6px;flex-wrap:wrap}
+.mode-toggle .btn[aria-pressed="true"]{background:var(--red);color:var(--on-red);border-color:var(--red-dark)}
 @media (max-width:1200px){.board{grid-template-columns:1fr}}
 @media (max-width:640px){
+  .mode-bar{padding:12px 12px 0}
+  .spec-pair{grid-template-columns:1fr}
+  .secret-skill-row{grid-template-columns:minmax(0,1fr) 76px}
+  .secret-skill-row .btn{grid-column:1/-1}
+  .checklist{grid-template-columns:1fr 1fr}
   .orientation-wrap{padding:12px 12px 0}
   .board{padding:12px 12px 28px}
   .status-strip{padding:12px 12px 0}
@@ -352,10 +402,18 @@ button:disabled,.btn:disabled{
 
 <section class="status-strip">
   <div class="stat"><span>場景</span><b id="sceneTitle">--</b></div>
-  <div class="stat"><span>強制幸福度</span><b id="happyVal">--%</b></div>
-  <div class="stat"><span>我的複製人</span><b id="myClone">1</b></div>
-  <div class="stat"><span>我的叛國點</span><b id="myTreason">1/20</b></div>
-  <div class="stat"><span>我的反叛點</span><b id="myPerv">25</b></div>
+  <div class="stat" title="房間狀態，由主持／朋友電腦調整，創角時不用填"><span>強制幸福度（房間狀態）</span><b id="happyVal">--%</b></div>
+  <div class="stat" title="目前是第幾具複製人；本尊為第 1 具，另有 5 具備用"><span>我的複製人</span><b id="myClone">1</b></div>
+  <div class="stat" title="開局 1 點；累積到 20 點會被宣告為叛徒"><span>我的叛國點</span><b id="myTreason">1/20</b></div>
+  <div class="stat" title="屬於玩家而非角色；可用來調整擲骰成功門檻，角色死亡也不消失"><span>我的反叛點</span><b id="myPerv">25</b></div>
+</section>
+
+<section class="mode-bar" id="modeBar" hidden>
+  <div class="mode-bar-in">
+    <b id="modeTitle">創角模式</b>
+    <span class="hint" id="modeHint"></span>
+    <button id="modeToggleBtn" class="btn small" type="button">檢視工具台</button>
+  </div>
 </section>
 
 <div class="orientation-wrap">
@@ -373,10 +431,11 @@ button:disabled,.btn:disabled{
       <div class="orientation-col">
         <h3>創角步驟</h3>
         <ul>
-          <li><strong>代號命名：</strong>格式為「名字-R-三碼區碼-複製人編號」。</li>
-          <li><strong>基礎技能：</strong>自訂 40 點（單項 4–10）或隨機；能量武器為暴力 + 4。</li>
-          <li><strong>抽籤與職責：</strong>依序擲出服務部門、專長與弱點、怪癖、裝備與職責。</li>
-          <li><strong>儲存開局：</strong>儲存角卡並確認機密欄後，再按開場簡報按鈕。</li>
+          <li><strong>代號命名：</strong>格式為「名字-R-三碼大寫區碼-複製人編號」，R 是紅權限、區碼是家鄉區、編號開局為 1。</li>
+          <li><strong>基礎技能：</strong>自訂 40 點（單項 4–10）或隨機擲；能量武器是必備專長（暴力 + 4），不佔名額、無弱點。</li>
+          <li><strong>抽籤決定：</strong>服務部門、變異能力、秘密結社都用抽籤，不要自由發明；部門決定後才能選部門專長。</li>
+          <li><strong>選填項目：</strong>常見專長最多 6 項（可不選）、怪癖 1–2 項、隨機個人裝備三表各最多擲一次。</li>
+          <li><strong>儲存開局：</strong>角卡頂部清單全部完成並儲存後進入等待開場；兩位玩家都完成才能按開場簡報。</li>
         </ul>
       </div>
       <div class="orientation-col">
@@ -394,7 +453,7 @@ button:disabled,.btn:disabled{
 
 <main class="board">
   <!-- 左欄：廣播、檢定、指控 -->
-  <div class="col">
+  <div class="col col-left">
     <section class="panel">
       <div class="panel-head"><h2>朋友電腦廣播</h2><span class="code">BROADCAST</span></div>
       <div class="panel-body">
@@ -449,7 +508,7 @@ button:disabled,.btn:disabled{
   </div>
 
   <!-- 中欄：2PL 角卡（自動遮蔽對方機密） -->
-  <div class="col">
+  <div class="col col-team">
     <section class="panel">
       <div class="panel-head"><h2>故障排除小隊（2PL）</h2><span class="code">TEAM</span></div>
       <div class="panel-body" id="teamBox"></div>
@@ -457,12 +516,13 @@ button:disabled,.btn:disabled{
   </div>
 
   <!-- 右欄：AI 電腦對話終端機 -->
-  <div class="col">
+  <div class="col col-right">
     <section class="panel">
       <div class="panel-head"><h2>朋友電腦 AI GM 終端</h2><span class="code">LOG &amp; GM</span></div>
       <div class="panel-body">
         <div class="start-guide">
-          <div><b>開團步驟：</b>① 在中欄按「一鍵隨機生成角卡」或填寫後儲存 → ② 兩位玩家都準備好後，按下方按鈕請朋友電腦正式開場。</div>
+          <div><b>開團步驟：</b>① 在角卡按「一鍵依規則書隨機建卡」，或逐項填寫後儲存 → ② 兩位玩家都完成創角後，按下方按鈕請朋友電腦正式開場。</div>
+          <div class="hint" id="startGuideHint">正在確認兩位玩家的創角狀態…（隊友以公開欄位判斷，機密欄位不外洩）</div>
           <button id="startGameBtn" class="btn small yellow" type="button">建卡完成，請 AI 電腦開始任務簡報</button>
         </div>
         <div id="logList" class="log-list"></div>

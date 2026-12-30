@@ -364,9 +364,9 @@ const SOCIETY_TABLES = {
 };
 
 export const SECRET_SKILL_CAT_LABELS = {
-  Uncommon: '罕見技能',
-  Unlikely: '冷門技能',
-  Unhealthy: '危險技能'
+  Uncommon: '不常見技能',
+  Unlikely: '派不上用場技能',
+  Unhealthy: '有害技能'
 };
 
 export const SECRET_SKILL_LABELS = {
