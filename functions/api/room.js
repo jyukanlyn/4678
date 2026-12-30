@@ -50,7 +50,7 @@ export async function onRequestPost({ request, env }) {
     if (system === 'paranoia') {
       await env.DB.prepare(
         `INSERT INTO players (room_id, system, role, player_token, name, mbd, hidden_power_attr, hidden_access_attr)
-         VALUES (?, ?, 'pl1', ?, 'Citizen-R-GOX-1', '隊長 (Team Leader)', ?, ?)`
+         VALUES (?, ?, 'pl1', ?, 'Citizen-R-GOX-1', 'Team Leader', ?, ?)`
       ).bind(
         id,
         system,
@@ -61,7 +61,7 @@ export async function onRequestPost({ request, env }) {
 
       await env.DB.prepare(
         `INSERT INTO players (room_id, system, role, player_token, name, mbd, hidden_power_attr, hidden_access_attr)
-         VALUES (?, ?, 'pl2', ?, 'Citizen-R-VLK-1', '忠誠官 (Loyalty Officer)', ?, ?)`
+         VALUES (?, ?, 'pl2', ?, 'Citizen-R-VLK-1', 'Loyalty Officer', ?, ?)`
       ).bind(
         id,
         system,
