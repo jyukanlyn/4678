@@ -66,11 +66,25 @@ const SECRET_SKILL_DEFS = {
 // 名字-R-三碼大寫區碼-編號（R=紅權限、區碼=家鄉區、編號開局 1）
 const NAME_RE = /^[^\s-][^-]*-R-[A-Z]{3}-\d+$/;
 
+function safeJson(str, fallback) {
+  try {
+    return str ? JSON.parse(str) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function normalizeMbd(value) {
   const text = String(value || '').trim();
   if (!text) return '';
   const found = MBD_OPTIONS.find(
-    (opt) => text === opt.value || text.startsWith(opt.value) || text === opt.label || text.startsWith(`${opt.label} `) || text.startsWith(`${opt.label}(`) || text.startsWith(`${opt.label}（`)
+    (opt) =>
+      text === opt.value ||
+      text.startsWith(opt.value) ||
+      text === opt.label ||
+      text.startsWith(`${opt.label} `) ||
+      text.startsWith(`${opt.label}(`) ||
+      text.startsWith(`${opt.label}（`)
   );
   return found ? found.value : text;
 }
@@ -103,7 +117,7 @@ function extractServiceGroupKey(str) {
 }
 
 function extractSocietyKey(str) {
-  const text = String(str || '');
+  const text = String(str || '').replace(/（臥底目標[^）]*）/, '');
   const matchSociety = (segment) =>
     Object.keys(SECRET_SKILLS_BY_SOCIETY).find(
       (k) => segment.includes(k) || segment.includes(SECRET_SOCIETY_LABELS[k])
@@ -127,9 +141,6 @@ let creationModeOverride = null; // null=依完整度自動；'creation'|'toolbo
 let isCreationMode = false;
 
 /* ---------- 創角完整度（進度清單／創角模式／開場按鈕共用） ---------- */
-// data: {name, skillsRaw, skillMode, service_group, hasSgSpec, mbd, mbdDuplicate,
-//        tics, mutant_power, secret_society, secret_degree, secretSkills}
-// publicOnly=true 時只用公開欄位推估（隊友機密被遮蔽，不可誤判未完成）
 function completenessFromData(data, publicOnly = false) {
   const items = [];
   const add = (key, label, done, required = true, note = '') =>
@@ -145,25 +156,24 @@ function completenessFromData(data, publicOnly = false) {
   const skillsDone = publicOnly
     ? inRange
     : inRange && (data.skillMode === 'random' || sum === BASE_SKILL_POOL);
-  add('skills', '基礎技能', skillsDone, true,
-    inRange && !skillsDone ? `自訂合計 ${sum}/${BASE_SKILL_POOL}` : '');
+  add('skills', '基礎技能', skillsDone, true, inRange && !skillsDone ? `自訂合計 ${sum}/${BASE_SKILL_POOL}` : '');
 
   add('service_group', '服務部門', String(data.service_group || '').trim());
   add('sg_spec', '部門專長', data.hasSgSpec && String(data.service_group || '').trim());
-  add('mbd', '強制職責', normalizeMbd(data.mbd) && !data.mbdDuplicate, true,
-    data.mbdDuplicate ? '與隊友同職責，請協調更換' : '');
+  add('mbd', '強制職責', normalizeMbd(data.mbd) && !data.mbdDuplicate, true, data.mbdDuplicate ? '與隊友同職責，請協調更換' : '');
   add('tics', '怪癖（選填）', String(data.tics || '').trim(), false);
 
   if (!publicOnly) {
     add('mutant', '變異能力', String(data.mutant_power || '').trim());
-    add('society', '秘密結社／階級',
-      String(data.secret_society || '').trim() &&
-      Number(data.secret_degree) >= 1 && Number(data.secret_degree) <= 20);
+    add(
+      'society',
+      '秘密結社／階級',
+      String(data.secret_society || '').trim() && Number(data.secret_degree) >= 1 && Number(data.secret_degree) <= 20
+    );
     const ss = data.secretSkills || {};
     const ssDone = ['Uncommon', 'Unlikely', 'Unhealthy'].every((cat) => {
       const entry = ss[cat] || {};
-      return String(entry.name || '').trim() &&
-        Number(entry.value) >= 1 && Number(entry.value) <= 20;
+      return String(entry.name || '').trim() && Number(entry.value) >= 1 && Number(entry.value) <= 20;
     });
     add('secret_skills', '三項秘密技能', ssDone);
   }
@@ -185,13 +195,14 @@ function savedPlayerData(p) {
   const skillsRaw = safeJson(p.skills_json, {});
   const energy = list.find((s) => s && s.name === 'Energy Weapons');
   const violence = Number(skillsRaw.Violence);
-  const hasSgSpec = list.some((s) => s && s.type === 'service_group') ||
+  const hasSgSpec =
+    list.some((s) => s && s.type === 'service_group') ||
     (energy && Number.isFinite(violence) && Number(energy.value) >= violence + 8);
   const other = state.players.find((x) => x.role !== p.role && x.role !== 'gm');
   return {
     name: p.name || '',
     skillsRaw,
-    skillMode: 'random', // 已儲存的技能不是自訂 40 點就是隨機結果，皆視為完成
+    skillMode: 'random',
     service_group: p.service_group || '',
     hasSgSpec,
     mbd: p.mbd || '',
@@ -220,14 +231,6 @@ function authHeaders(isJson = false) {
 
 function setSync(text) {
   syncStateEl.textContent = text;
-}
-
-function safeJson(str, fallback) {
-  try {
-    return str ? JSON.parse(str) : fallback;
-  } catch {
-    return fallback;
-  }
 }
 
 function escapeHtml(s) {
@@ -284,9 +287,11 @@ async function fetchState(forceTeamRender = false) {
     renderAll(forceTeamRender);
 
     const timeStr = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
-    setSync(shouldPauseTeamRender()
-      ? `已同步 ${timeStr}｜角卡編輯中尚未儲存（暫停重繪，避免覆蓋你的輸入）`
-      : `已同步 ${timeStr}`);
+    setSync(
+      shouldPauseTeamRender()
+        ? `已同步 ${timeStr}｜角卡編輯中尚未儲存（暫停重繪，避免覆蓋你的輸入）`
+        : `已同步 ${timeStr}`
+    );
   } catch (e) {
     setSync(`錯誤：${e.message}`);
   }
@@ -324,7 +329,6 @@ function renderAll(forceTeamRender = false) {
   renderAccusations();
 }
 
-/* ---------- 創角模式／等待開場／開場按鈕 ---------- */
 function updateModeUI() {
   const me = state.players.find((p) => p.role === myRole);
   const players = state.players.filter((p) => p.role === 'pl1' || p.role === 'pl2');
@@ -335,14 +339,13 @@ function updateModeUI() {
   const startHint = document.getElementById('startGuideHint');
   if (startBtn && !startBtn.dataset.busy) {
     startBtn.disabled = incomplete.length > 0;
-    startBtn.textContent = incomplete.length > 0
-      ? '兩位玩家完成創角後才能開場'
-      : '建卡完成，請朋友電腦開始任務簡報';
+    startBtn.textContent = incomplete.length > 0 ? '兩位玩家完成創角後才能開場' : '建卡完成，請朋友電腦開始任務簡報';
   }
   if (startHint) {
-    startHint.textContent = incomplete.length > 0
-      ? `尚未完成創角：${incomplete.map((p) => `${labelRole(p.role)}（缺：${statusOf(p).missingLabels.join('、')}）`).join('；')}。隊友以公開欄位判斷，機密欄位不外洩。`
-      : '兩位玩家都已完成創角（隊友以公開欄位判斷），可以請朋友電腦開場。';
+    startHint.textContent =
+      incomplete.length > 0
+        ? `尚未完成創角：${incomplete.map((p) => `${labelRole(p.role)}（缺：${statusOf(p).missingLabels.join('、')}）`).join('；')}。隊友以公開欄位判斷，機密欄位不外洩。`
+        : '兩位玩家都已完成創角（隊友以公開欄位判斷），可以請朋友電腦開場。';
   }
 
   const bar = document.getElementById('modeBar');
@@ -357,9 +360,7 @@ function updateModeUI() {
   }
   bar.hidden = false;
   const myStatus = statusOf(me);
-  isCreationMode = creationModeOverride
-    ? creationModeOverride === 'creation'
-    : !myStatus.complete;
+  isCreationMode = creationModeOverride ? creationModeOverride === 'creation' : !myStatus.complete;
   document.body.classList.toggle('creation-mode', isCreationMode);
 
   if (isCreationMode) {
@@ -431,8 +432,11 @@ function buildRollField(labelText, field, value, readonly, rollBtnLabel, onRoll,
     btn.style.minHeight = '38px';
     btn.textContent = rollBtnLabel;
     btn.addEventListener('click', () => {
-      if (input.value.trim() && options.confirmReroll &&
-          !confirm(`「${labelText}」已有結果「${input.value.trim()}」，確定要重新抽籤覆蓋嗎？`)) {
+      if (
+        input.value.trim() &&
+        options.confirmReroll &&
+        !confirm(`「${labelText}」已有結果「${input.value.trim()}」，確定要重新抽籤覆蓋嗎？`)
+      ) {
         return;
       }
       if (onRoll(input) === false) return;
@@ -476,7 +480,6 @@ function makeDetails(key, title, openDefault = false, dashedRed = false) {
   return details;
 }
 
-/* ---------- 自己角卡即時進度（讀 DOM 現值） ---------- */
 function collectLiveData(card) {
   const role = card.dataset.role;
   const skillsRaw = {};
@@ -550,14 +553,19 @@ function renderTeam() {
     const energySpec = Array.isArray(specialties)
       ? specialties.find((s) => s && s.name === 'Energy Weapons')
       : null;
-    const energyVal = energySpec ? Number(energySpec.value) : (skills.Violence + 4);
+    const energyVal = energySpec ? Number(energySpec.value) : skills.Violence + 4;
 
-    const sgSpecSaved = Array.isArray(specialties)
-      ? specialties.find((s) => s && s.type === 'service_group')
-      : null;
+    const sgSpecSaved =
+      (Array.isArray(specialties) && specialties.find((s) => s && s.type === 'service_group')) ||
+      (energySpec && Number(energySpec.value) >= skills.Violence + 8
+        ? { name: 'Energy Weapons', parent: 'Violence' }
+        : null);
     const commonSpecsSaved = Array.isArray(specialties)
       ? specialties.filter((s) => s && s.type === 'common')
       : [];
+    if (Number.isInteger(sgSpecSaved?.commonSlot)) {
+      commonSpecsSaved.splice(sgSpecSaved.commonSlot, 0, sgSpecSaved);
+    }
     const weaknessesSaved = Array.isArray(specialties)
       ? specialties.filter((s) => s && s.type === 'weakness')
       : [];
@@ -566,7 +574,6 @@ function renderTeam() {
     card.className = `member ${isSelf ? 'self-card' : 'other-card'}`;
     card.dataset.role = p.role;
 
-    // 卡片標頭
     const head = document.createElement('div');
     head.className = `member-head ${isSelf ? '' : 'other'}`;
 
@@ -592,11 +599,9 @@ function renderTeam() {
     head.appendChild(nameTitle);
     head.appendChild(cloneChip);
 
-    // 卡片內容
     const body = document.createElement('div');
     body.className = 'member-body';
 
-    // 創角進度與待填清單（僅自己的卡，即時更新）
     if (isSelf) {
       const progress = document.createElement('div');
       progress.className = 'creation-progress';
@@ -614,22 +619,20 @@ function renderTeam() {
       checklist.dataset.checklist = '1';
       const pHint = document.createElement('div');
       pHint.className = 'hint';
-      pHint.textContent = '必填項目全部完成並儲存後，進入等待開場；選填不擋開場。固定開局：紅權限、複製人第 1 具、叛國點 1/20、反叛點 25、信用點 100。';
+      pHint.textContent =
+        '必填項目全部完成並儲存後，進入等待開場；選填不擋開場。固定開局：紅權限、複製人第 1 具、叛國點 1/20、反叛點 25、信用點 100。';
       progress.append(pTitle, track, checklist, pHint);
       body.appendChild(progress);
     }
 
-    const nameWrap = buildFieldInput(
-      '角色名稱／代號（必填）',
-      'name',
-      p.name || '',
-      !canEdit,
-      { placeholder: '例如：小明-R-GOX-1' }
-    );
+    const nameWrap = buildFieldInput('角色名稱／代號（必填）', 'name', p.name || '', !canEdit, {
+      placeholder: '例如：小明-R-GOX-1'
+    });
     const nameHint = document.createElement('div');
     nameHint.className = 'hint';
     nameHint.style.marginTop = '4px';
-    nameHint.textContent = '格式：名字-R-三碼大寫區碼-編號。R＝紅權限（開局固定）、區碼＝家鄉區（自選三個大寫英文字母）、編號開局為 1。';
+    nameHint.textContent =
+      '格式：名字-R-三碼大寫區碼-編號。R＝紅權限（開局固定）、區碼＝家鄉區（自選三個大寫英文字母）、編號開局為 1。';
     const nameError = document.createElement('div');
     nameError.className = 'field-error';
     nameError.dataset.nameError = '1';
@@ -647,7 +650,6 @@ function renderTeam() {
     nameInputEl.addEventListener('input', validateName);
     validateName();
 
-    // 服務部門＋強制額外職責
     const row1 = document.createElement('div');
     row1.className = 'grid2';
 
@@ -691,14 +693,17 @@ function renderTeam() {
         sgDesc.textContent = baseDesc ? `職能：${baseDesc}` : '請確認部門名稱是否符合 8 大服務部門。';
       }
     };
-    sgInputEl?.addEventListener('input', () => { updateSgDesc(); updateSgSpecOptions(); });
+    sgInputEl?.addEventListener('input', () => {
+      updateSgDesc();
+      updateSgSpecOptions();
+    });
     updateSgDesc();
     sgWrap.appendChild(sgDesc);
     row1.appendChild(sgWrap);
 
     const mbdWrap = document.createElement('div');
-    const mbdLabel = document.createElement('label');
-    mbdLabel.textContent = '強制額外職責（必填）';
+    const mbdLabelEl = document.createElement('label');
+    mbdLabelEl.textContent = '強制額外職責（必填）';
     const mbdSelect = document.createElement('select');
     mbdSelect.dataset.field = 'mbd';
     if (!canEdit) mbdSelect.disabled = true;
@@ -724,23 +729,24 @@ function renderTeam() {
     mbdWarn.dataset.mbdWarn = '1';
     const updateMbdDesc = () => {
       const found = MBD_OPTIONS.find((opt) => opt.value === mbdSelect.value);
-      mbdDesc.textContent = (found ? `職責：${found.desc}` : '尚未指派職責。') +
+      mbdDesc.textContent =
+        (found ? `職責：${found.desc}` : '尚未指派職責。') +
         ' 規則書中職責由朋友電腦／簡報官指派；本 2PL 房間規則：兩位玩家協調選擇，不要重複。';
       const other = state.players.find((x) => x.role !== p.role && x.role !== 'gm');
-      mbdWarn.textContent = mbdSelect.value && other && normalizeMbd(other.mbd) === mbdSelect.value
-        ? `警告：與${labelRole(other.role)}同為「${mbdLabel(mbdSelect.value)}」，請協調更換，否則不能儲存／開場。`
-        : '';
+      mbdWarn.textContent =
+        mbdSelect.value && other && normalizeMbd(other.mbd) === mbdSelect.value
+          ? `警告：與${labelRole(other.role)}同為「${mbdLabel(mbdSelect.value)}」，請協調更換，否則不能儲存／開場。`
+          : '';
     };
     mbdSelect.addEventListener('change', updateMbdDesc);
     updateMbdDesc();
-    mbdWrap.appendChild(mbdLabel);
+    mbdWrap.appendChild(mbdLabelEl);
     mbdWrap.appendChild(mbdSelect);
     mbdWrap.appendChild(mbdDesc);
     mbdWrap.appendChild(mbdWarn);
     row1.appendChild(mbdWrap);
     body.appendChild(row1);
 
-    // 傷勢與數值
     const row2 = document.createElement('div');
     row2.className = 'grid2';
 
@@ -760,9 +766,10 @@ function renderTeam() {
     const woundHint = document.createElement('div');
     woundHint.className = 'hint';
     woundHint.style.marginTop = '4px';
-    woundHint.textContent = isSelf && isCreationMode
-      ? '創角時不用選，開局固定完好無傷；遊玩中受傷後才在工具台變更。'
-      : '開局固定完好無傷，遊玩中受傷後才變更。';
+    woundHint.textContent =
+      isSelf && isCreationMode
+        ? '創角時不用選，開局固定完好無傷；遊玩中受傷後才在工具台變更。'
+        : '開局固定完好無傷，遊玩中受傷後才變更。';
     woundWrap.appendChild(woundLabel);
     woundWrap.appendChild(woundSelect);
     woundWrap.appendChild(woundHint);
@@ -783,7 +790,6 @@ function renderTeam() {
     row2.appendChild(statsWrap);
     body.appendChild(row2);
 
-    // 基礎技能標籤
     const skillWrap = document.createElement('div');
     const skillLabel = document.createElement('label');
     skillLabel.textContent = '基礎技能（點擊帶入擲骰器）';
@@ -813,7 +819,6 @@ function renderTeam() {
     skillWrap.appendChild(skillLabel);
     skillWrap.appendChild(chipsBox);
 
-    // 基礎技能配點與隨機擲骰
     if (canEdit) {
       const rawHasAll = BASE_SKILL_KEYS.every((k) => rawSkills[k] !== undefined && rawSkills[k] !== null && rawSkills[k] !== '');
       const rawSum = BASE_SKILL_KEYS.reduce((a, k) => a + (Number(rawSkills[k]) || 0), 0);
@@ -822,7 +827,8 @@ function renderTeam() {
       const editDetails = makeDetails(`${p.role}:skills`, '基礎技能（必填）：自訂 40 點或隨機擲', isSelf && isCreationMode);
       const skillIntro = document.createElement('div');
       skillIntro.className = 'hint';
-      skillIntro.textContent = '判定方式：擲 1d20，小於等於技能值成功。技能 4 約 20% 成功、10 約 50%；專長 +4 等於成功率多 20 個百分點。能量武器是所有肅反隊員必備的關鍵專長（暴力 + 4），不佔六個常見專長名額、無補償弱點，也不能選作弱點。';
+      skillIntro.textContent =
+        '判定方式：擲 1d20，小於等於技能值成功。技能 4 約 20% 成功、10 約 50%；專長 +4 等於成功率多 20 個百分點。能量武器是所有肅反隊員必備的關鍵專長（暴力 + 4），不佔六個常見專長名額、無補償弱點，也不能選作弱點。';
       editDetails.appendChild(skillIntro);
       const skillDescs = document.createElement('div');
       skillDescs.className = 'skill-descs';
@@ -882,9 +888,10 @@ function renderTeam() {
         customModeBtn.setAttribute('aria-pressed', String(!isRandom));
         randSkillBtn.setAttribute('aria-pressed', String(isRandom));
         const remain = BASE_SKILL_POOL - sum;
-        poolHint.textContent = (isRandom
-          ? `隨機模式：合計 ${sum}（不要求 40，每項 ${BASE_SKILL_MIN}–${BASE_SKILL_MAX}）`
-          : `自訂合計：${sum}/${BASE_SKILL_POOL}（${remain > 0 ? `還剩 ${remain} 點要分配` : remain < 0 ? `超 ${Math.abs(remain)} 點` : '剛好配滿'}）`) +
+        poolHint.textContent =
+          (isRandom
+            ? `隨機模式：合計 ${sum}（不要求 40，每項 ${BASE_SKILL_MIN}–${BASE_SKILL_MAX}）`
+            : `自訂合計：${sum}/${BASE_SKILL_POOL}（${remain > 0 ? `還剩 ${remain} 點要分配` : remain < 0 ? `超 ${Math.abs(remain)} 點` : '剛好配滿'}）`) +
           `｜能量武器 = 暴力+4` +
           (problems.length ? `｜${problems.join('；')}` : '');
         poolHint.style.color = problems.length || (!isRandom && remain !== 0) ? 'var(--red-text)' : '';
@@ -933,14 +940,13 @@ function renderTeam() {
 
     body.appendChild(skillWrap);
 
-    // 部門專長 / 常見專長與補償弱點 / 狹窄專長槽位
     const sgSpecSelect = document.createElement('select');
     sgSpecSelect.dataset.field = 'sg_specialty';
     if (!canEdit) sgSpecSelect.disabled = true;
 
     function updateSgSpecOptions() {
       const sgInput = card.querySelector('[data-field="service_group"]');
-      const sgText = (sgInput ? sgInput.value : (p.service_group || '')).trim();
+      const sgText = (sgInput ? sgInput.value : p.service_group || '').trim();
       const prevVal = sgSpecSelect.value || (sgSpecSaved ? `${sgSpecSaved.parent}|${sgSpecSaved.name}` : '');
       sgSpecSelect.textContent = '';
       const placeholder = document.createElement('option');
@@ -955,18 +961,23 @@ function renderTeam() {
       sgSpecSelect.disabled = !canEdit;
       placeholder.textContent = '請選擇部門授權專長（必填）';
       sgSpecSelect.appendChild(placeholder);
-      const key = sgText.includes('內務安全部臥底') || sgText.includes('實為 Internal Security 臥底')
-        ? 'Internal Security'
-        : extractServiceGroupKey(sgText);
+      const key =
+        sgText.includes('內務安全部臥底') || sgText.includes('實為 Internal Security 臥底')
+          ? 'Internal Security'
+          : extractServiceGroupKey(sgText);
       const list = SERVICE_GROUP_SPECIALTIES[key] || [];
       let matched = false;
       list.forEach((s) => {
         const opt = document.createElement('option');
         opt.value = `${s.parent}|${s.name}`;
-        opt.textContent = s.name === 'Energy Weapons'
-          ? `${labelSpecialty(s.name)}（強化既有能量武器 +4，上限 18）`
-          : `${labelSpecialty(s.name)}（${labelSkill(s.parent)} +4，無弱點）`;
-        if (opt.value === prevVal) { opt.selected = true; matched = true; }
+        opt.textContent =
+          s.name === 'Energy Weapons'
+            ? `${labelSpecialty(s.name)}（強化既有能量武器 +4，上限 18）`
+            : `${labelSpecialty(s.name)}（${labelSkill(s.parent)} +4，無弱點）`;
+        if (opt.value === prevVal) {
+          opt.selected = true;
+          matched = true;
+        }
         sgSpecSelect.appendChild(opt);
       });
       if (!matched) placeholder.selected = true;
@@ -979,7 +990,8 @@ function renderTeam() {
     const sgSpecHint = document.createElement('div');
     sgSpecHint.className = 'hint';
     sgSpecHint.style.marginTop = '4px';
-    sgSpecHint.textContent = '二選一效果：新增一項專長（所屬技能 +4、無補償弱點、不佔六個常見專長名額），或選到與已選常見專長同名時強化該專長（再 +4，上限 18）。';
+    sgSpecHint.textContent =
+      '二選一效果：新增一項專長（所屬技能 +4、無補償弱點、不佔六個常見專長名額），或選到與已選常見專長同名時強化該專長（再 +4，上限 18）。';
     sgSpecWrap.appendChild(sgSpecLabel);
     sgSpecWrap.appendChild(sgSpecSelect);
     sgSpecWrap.appendChild(sgSpecHint);
@@ -988,7 +1000,8 @@ function renderTeam() {
 
     const specNote = document.createElement('div');
     specNote.className = 'hint';
-    specNote.textContent = '常見專長選填，最多 6 項、可以選 0 項；同一技能最多 3 項。每選 1 項專長（所屬技能 +4），必須在同一技能配 1 項補償弱點（固定 1，幾乎必失敗）。能量武器不可設為弱點。';
+    specNote.textContent =
+      '常見專長選填，最多 6 項、可以選 0 項；同一技能最多 3 項。每選 1 項專長（所屬技能 +4），必須在同一技能配 1 項補償弱點（固定 1，幾乎必失敗）。能量武器不可設為弱點。';
     specDetails.appendChild(specNote);
     const specCounts = document.createElement('div');
     specCounts.className = 'hint mono';
@@ -1052,8 +1065,9 @@ function renderTeam() {
         const parent = sSel.value.split('|')[0];
         counts[parent] = (counts[parent] || 0) + 1;
       });
-      specCounts.textContent = '每技能已選常見專長：' + BASE_SKILL_KEYS
-        .map((k) => `${labelSkill(k)} ${counts[k] || 0}/3`).join('｜') +
+      specCounts.textContent =
+        '每技能已選常見專長：' +
+        BASE_SKILL_KEYS.map((k) => `${labelSkill(k)} ${counts[k] || 0}/3`).join('｜') +
         (Object.values(counts).some((n) => n > 3) ? '（有技能超過上限 3，儲存會被擋下）' : '');
       specCounts.style.color = Object.values(counts).some((n) => n > 3) ? 'var(--red-text)' : '';
 
@@ -1102,11 +1116,11 @@ function renderTeam() {
 
     const narrowHint = document.createElement('div');
     narrowHint.className = 'hint';
-    narrowHint.textContent = '狹窄專長（固定開局不填）：6 大基礎技能各保留 1 個空白槽位（+6，無弱點），遊玩中遇到高度特定的目標／物品／情境時，經主持核准才啟用。';
+    narrowHint.textContent =
+      '狹窄專長（固定開局不填）：6 大基礎技能各保留 1 個空白槽位（+6，無弱點），遊玩中遇到高度特定的目標／物品／情境時，經主持核准才啟用。';
     specDetails.appendChild(narrowHint);
     body.appendChild(specDetails);
 
-    // 怪癖（兩個輸入框，存回既有 tics 字串，以；分隔）
     const ticsWrap = document.createElement('div');
     const ticsLabel = document.createElement('label');
     ticsLabel.textContent = '怪癖（選填，公開可見，建議 1–2 項）';
@@ -1131,7 +1145,6 @@ function renderTeam() {
     ticsWrap.appendChild(ticsHint);
     body.appendChild(ticsWrap);
 
-    // 隨機個人裝備（選填）與制式配發分開
     const gearWrap = document.createElement('div');
     const gearLabel = document.createElement('label');
     gearLabel.textContent = '隨機個人裝備（選填，三張表各最多擲一次）';
@@ -1143,7 +1156,8 @@ function renderTeam() {
     const gearHint = document.createElement('div');
     gearHint.className = 'hint';
     gearHint.style.marginTop = '4px';
-    gearHint.textContent = '一般裝備＝口袋雜物；爭議裝備＝不叛國但可疑或難取得；違禁品＝紅權限持有違法，處罰從申誡到處決都有。可以都不擲。擲出 20 時在同一張表再擲兩次（系統自動處理）。制式配發在下方另列，不用自己填。';
+    gearHint.textContent =
+      '一般裝備＝口袋雜物；爭議裝備＝不叛國但可疑或難取得；違禁品＝紅權限持有違法，處罰從申誡到處決都有。可以都不擲。擲出 20 時在同一張表再擲兩次（系統自動處理）。制式配發在下方另列，不用自己填。';
     gearWrap.appendChild(gearLabel);
     gearWrap.appendChild(gearInput);
     gearWrap.appendChild(gearHint);
@@ -1175,7 +1189,6 @@ function renderTeam() {
     }
     body.appendChild(gearWrap);
 
-    // 規則書硬性規定之制式裝備與開局狀態
     const rulesBox = document.createElement('div');
     rulesBox.style.background = 'var(--panel2)';
     rulesBox.style.border = '1px solid var(--soft)';
@@ -1199,7 +1212,6 @@ function renderTeam() {
     });
     body.appendChild(rulesBox);
 
-    // 機密欄位
     if (canSeeSecret) {
       const details = makeDetails(
         p.role,
@@ -1212,7 +1224,8 @@ function renderTeam() {
       sRow1.className = 'grid2';
       const secretIntro = document.createElement('div');
       secretIntro.className = 'hint';
-      secretIntro.textContent = '機密欄位只有你和主持看得到。持有變異能力或加入秘密結社本身就是叛國，不要在公開頻道自爆。變異與結社都用抽籤決定，不要自由發明；主持可手動修正。';
+      secretIntro.textContent =
+        '機密欄位只有你和主持看得到。持有變異能力或加入秘密結社本身就是叛國，不要在公開頻道自爆。變異與結社都用抽籤決定，不要自由發明；主持可手動修正。';
       details.appendChild(secretIntro);
 
       sRow1.appendChild(
@@ -1227,8 +1240,11 @@ function renderTeam() {
             input.value = mp.display;
           },
           '尚未抽籤，請按右側「雙 1d20」',
-          { inputReadonly: myRole !== 'gm', confirmReroll: true,
-            hint: '第一次擲決定子表、第二次決定能力。抽到「非變異者」也是合法結果。' }
+          {
+            inputReadonly: myRole !== 'gm',
+            confirmReroll: true,
+            hint: '第一次擲決定子表、第二次決定能力。抽到「非變異者」也是合法結果。'
+          }
         )
       );
       sRow1.appendChild(
@@ -1252,8 +1268,11 @@ function renderTeam() {
             if (degInp && myRole !== 'gm') degInp.value = String(rollSecretDegree().degree);
           },
           '尚未抽籤，請按右側「擲 1d20」',
-          { inputReadonly: myRole !== 'gm', confirmReroll: true,
-            hint: '依你的服務部門查專用表抽籤；部門未擲時不能抽。抽結社時會一併擲結社階級。' }
+          {
+            inputReadonly: myRole !== 'gm',
+            confirmReroll: true,
+            hint: '依你的服務部門查專用表抽籤；部門未擲時不能抽。抽結社時會一併擲結社階級。'
+          }
         )
       );
       details.appendChild(sRow1);
@@ -1280,8 +1299,9 @@ function renderTeam() {
       degBtn.style.whiteSpace = 'nowrap';
       degBtn.textContent = '擲 1d20÷4';
       degBtn.addEventListener('click', () => {
-        if (card.querySelector('[data-field="secret_society"]')?.value.trim() &&
-            !confirm('重新擲結社階級會覆蓋目前階級，確定嗎？')) return;
+        if (card.querySelector('[data-field="secret_society"]')?.value.trim() && !confirm('重新擲結社階級會覆蓋目前階級，確定嗎？')) {
+          return;
+        }
         degInput.value = String(rollSecretDegree().degree);
         teamDirty = true;
         degInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1303,15 +1323,15 @@ function renderTeam() {
       const attrVal = document.createElement('div');
       attrVal.className = 'hint';
       attrVal.style.paddingTop = '8px';
-      attrVal.textContent = myRole === 'gm'
-        ? `威能 ${p.hidden_power_attr ?? '—'} ／ 權限網 ${p.hidden_access_attr ?? '—'}`
-        : '主持人保管，紅權限公民不可得知數值，創角不用填。威能＝變異能力強度，權限網＝在官僚體系辦事順暢程度。';
+      attrVal.textContent =
+        myRole === 'gm'
+          ? `威能 ${p.hidden_power_attr ?? '—'} ／ 權限網 ${p.hidden_access_attr ?? '—'}`
+          : '主持人保管，紅權限公民不可得知數值，創角不用填。威能＝變異能力強度，權限網＝在官僚體系辦事順暢程度。';
       attrWrap.appendChild(attrLabel);
       attrWrap.appendChild(attrVal);
       degRow.appendChild(attrWrap);
       details.appendChild(degRow);
 
-      // 3 項可編輯秘密技能 + 1d20 按鈕
       const ssHint = document.createElement('div');
       ssHint.className = 'hint';
       details.appendChild(ssHint);
@@ -1319,9 +1339,10 @@ function renderTeam() {
       const updateSecretSkillHints = (societyName) => {
         const key = extractSocietyKey(societyName);
         const rec = key ? SECRET_SKILLS_BY_SOCIETY[key] : null;
-        ssHint.textContent = (rec
-          ? `結社建議秘密技能（${labelSecretSociety(key)}）：不常見「${labelSecretSkill(rec.Uncommon)}」｜派不上用場「${labelSecretSkill(rec.Unlikely)}」｜有害「${labelSecretSkill(rec.Unhealthy)}」。`
-          : '秘密技能三類各選 1 項。') +
+        ssHint.textContent =
+          (rec
+            ? `結社建議秘密技能（${labelSecretSociety(key)}）：不常見「${labelSecretSkill(rec.Uncommon)}」｜派不上用場「${labelSecretSkill(rec.Unlikely)}」｜有害「${labelSecretSkill(rec.Unhealthy)}」。`
+            : '秘密技能三類各選 1 項。') +
           ' 可依結社建議選，也可自創，但主持可否決或改分類；不在一般專長清單上的技能擲 1d20 定值。';
       };
       updateSecretSkillHints(p.secret_society || '');
@@ -1396,7 +1417,8 @@ function renderTeam() {
 
       const actionNote = document.createElement('div');
       actionNote.className = 'hint';
-      actionNote.textContent = '儲存後：公開欄位（代號、部門、職責、技能、專長、怪癖、裝備）隊友可見；機密欄位（變異、結社、秘密技能）只有自己與主持可見。開場前可再修改並重新儲存。「一鍵依規則書隨機建卡」會整張覆蓋目前角卡，按下後會再確認。';
+      actionNote.textContent =
+        '儲存後：公開欄位（代號、部門、職責、技能、專長、怪癖、裝備）隊友可見；機密欄位（變異、結社、秘密技能）只有自己與主持可見。開場前可再修改並重新儲存。「一鍵依規則書隨機建卡」會整張覆蓋目前角卡，按下後會再確認。';
       body.appendChild(actionNote);
 
       const dangerZone = document.createElement('div');
@@ -1439,6 +1461,15 @@ async function randomizePlayer(role) {
   if (!ok) return;
 
   const generated = generateRandomTroubleshooter(role);
+  const mate = state.players.find((x) => x.role !== role && x.role !== 'gm');
+  const taken = normalizeMbd(mate?.mbd);
+  if (generated.mbd === taken) {
+    const pool = MBD_OPTIONS.filter((o) => o.value !== taken);
+    if (pool.length) {
+      generated.mbd = pool[Math.floor(Math.random() * pool.length)].value;
+    }
+  }
+
   setSync('隨機生成並寫入資料庫...');
   try {
     const res = await fetch('/api/state', {
@@ -1483,30 +1514,40 @@ async function savePlayer(card, orig, nextClone) {
     if (!NAME_RE.test(String(live.name).trim())) {
       return alert('代號格式不正確：應為「名字-R-三碼大寫區碼-編號」，例如 小明-R-GOX-1。R 是紅權限、區碼是家鄉區、編號開局為 1。');
     }
-    const skillProblems = BASE_SKILL_KEYS.filter((k) => {
-      const v = Number(live.skillsRaw[k]);
-      return !Number.isFinite(v) || v < BASE_SKILL_MIN || v > BASE_SKILL_MAX;
-    }).map((k) => `${labelSkill(k)}須為 ${BASE_SKILL_MIN}–${BASE_SKILL_MAX}（目前 ${live.skillsRaw[k] ?? '未填'}）`);
+    const skillProblems = BASE_SKILL_KEYS
+      .filter((k) => {
+        const v = Number(live.skillsRaw[k]);
+        return !Number.isFinite(v) || v < BASE_SKILL_MIN || v > BASE_SKILL_MAX;
+      })
+      .map((k) => `${labelSkill(k)}須為 ${BASE_SKILL_MIN}–${BASE_SKILL_MAX}（目前 ${live.skillsRaw[k] ?? '未填'}）`);
     if (skillProblems.length) return alert(`基礎技能有誤：${skillProblems.join('；')}。`);
     if (live.skillMode !== 'random') {
       const sum = BASE_SKILL_KEYS.reduce((a, k) => a + Number(live.skillsRaw[k] || 0), 0);
       if (sum !== BASE_SKILL_POOL) {
-        return alert(`自訂配點合計須為 ${BASE_SKILL_POOL} 點（目前 ${sum} 點，${sum < BASE_SKILL_POOL ? `還剩 ${BASE_SKILL_POOL - sum} 點` : `超 ${sum - BASE_SKILL_POOL} 點`}）。若要用隨機技能，請按「隨機擲六大基礎技能」。`);
+        return alert(
+          `自訂配點合計須為 ${BASE_SKILL_POOL} 點（目前 ${sum} 點，${sum < BASE_SKILL_POOL ? `還剩 ${BASE_SKILL_POOL - sum} 點` : `超 ${sum - BASE_SKILL_POOL} 點`}）。若要用隨機技能，請按「隨機擲六大基礎技能」。`
+        );
       }
     }
     if (!String(live.service_group).trim()) return alert('尚未擲服務部門：請按服務部門旁的「擲 1d20」抽籤。');
     if (!live.hasSgSpec) return alert('尚未選部門專長：請從所屬服務部門的授權清單選一項。');
     if (!normalizeMbd(live.mbd)) return alert('尚未指派強制額外職責，請選擇一項。');
-    if (live.mbdDuplicate) return alert(`你與隊友同為「${mbdLabel(live.mbd)}」，本 2PL 房間規則兩人職責不要重複，請協調更換後再儲存。`);
+    if (live.mbdDuplicate) {
+      return alert(`你與隊友同為「${mbdLabel(live.mbd)}」，本 2PL 房間規則兩人職責不要重複，請協調更換後再儲存。`);
+    }
     if (!String(live.mutant_power).trim()) return alert('尚未抽變異能力：請在機密欄位按「雙 1d20」抽籤。');
     if (!String(live.secret_society).trim()) return alert('尚未抽秘密結社：請在機密欄位按「擲 1d20」依部門表抽籤。');
     const deg = Number(live.secret_degree);
     if (!Number.isFinite(deg) || deg < 1 || deg > 20) return alert('結社階級有誤：開局擲 1d20÷4 進位，應為 1–5。');
-    const ssMissing = ['Uncommon', 'Unlikely', 'Unhealthy'].filter((cat) => {
-      const entry = live.secretSkills[cat] || {};
-      return !String(entry.name).trim() || !(Number(entry.value) >= 1 && Number(entry.value) <= 20);
-    }).map((cat) => SECRET_SKILL_CAT_LABELS[cat]);
-    if (ssMissing.length) return alert(`秘密技能尚未完成：${ssMissing.join('、')}（三類各一項，名稱與數值都要填；數值未擲請按「擲 1d20」）。`);
+    const ssMissing = ['Uncommon', 'Unlikely', 'Unhealthy']
+      .filter((cat) => {
+        const entry = live.secretSkills[cat] || {};
+        return !String(entry.name).trim() || !(Number(entry.value) >= 1 && Number(entry.value) <= 20);
+      })
+      .map((cat) => SECRET_SKILL_CAT_LABELS[cat]);
+    if (ssMissing.length) {
+      return alert(`秘密技能尚未完成：${ssMissing.join('、')}（三類各一項，名稱與數值都要填；數值未擲請按「擲 1d20」）。`);
+    }
   }
 
   const nextSkills = {};
@@ -1515,9 +1556,7 @@ async function savePlayer(card, orig, nextClone) {
     nextSkills[k] = inp ? clampBaseSkill(inp.value) : clampBaseSkill(safeJson(orig.skills_json, {})[k]);
   });
 
-  const nextSpecs = [
-    { name: 'Energy Weapons', parent: 'Violence', value: nextSkills.Violence + 4, type: 'vital' }
-  ];
+  const nextSpecs = [{ name: 'Energy Weapons', parent: 'Violence', value: nextSkills.Violence + 4, type: 'vital' }];
 
   const sgSpecVal = card.querySelector('[data-field="sg_specialty"]')?.value || '';
   if (sgSpecVal) {
@@ -1555,6 +1594,7 @@ async function savePlayer(card, orig, nextClone) {
     const sgMatch = nextSpecs.find((x) => x.type === 'service_group' && x.parent === sParent && x.name === sName);
     if (sgMatch) {
       sgMatch.value = Math.min(18, (nextSkills[sParent] || 6) + 8);
+      sgMatch.commonSlot = nextSpecs.filter((x) => x.type === 'weakness').length;
     } else {
       nextSpecs.push({ name: sName, parent: sParent, value: (nextSkills[sParent] || 6) + 4, type: 'common' });
     }
@@ -1565,9 +1605,10 @@ async function savePlayer(card, orig, nextClone) {
   ['Uncommon', 'Unlikely', 'Unhealthy'].forEach((cat) => {
     const name = card.querySelector(`[data-secret-skill-name="${cat}"]`)?.value.trim() || '';
     const rawVal = card.querySelector(`[data-secret-skill-val="${cat}"]`)?.value;
-    const value = rawVal === '' || rawVal === undefined
-      ? (safeJson(orig.secret_skills_json, {})[cat]?.value || 1)
-      : Math.max(1, Math.min(20, Number(rawVal)));
+    const value =
+      rawVal === '' || rawVal === undefined
+        ? safeJson(orig.secret_skills_json, {})[cat]?.value || 1
+        : Math.max(1, Math.min(20, Number(rawVal)));
     nextSecretSkills[cat] = { name, value };
   });
 
@@ -1577,9 +1618,9 @@ async function savePlayer(card, orig, nextClone) {
     service_group: card.querySelector('[data-field="service_group"]')?.value.trim() || '',
     mbd: normalizeMbd(card.querySelector('[data-field="mbd"]')?.value || ''),
     clearance: orig.clearance || 'RED',
-    clone_no: nextClone ? (orig.clone_no || 1) + 1 : (orig.clone_no || 1),
-    wound: nextClone ? 'Okay' : (card.querySelector('[data-field="wound"]')?.value || 'Okay'),
-    treason: nextClone ? 1 : (orig.treason || 1),
+    clone_no: nextClone ? (orig.clone_no || 1) + 1 : orig.clone_no || 1,
+    wound: nextClone ? 'Okay' : card.querySelector('[data-field="wound"]')?.value || 'Okay',
+    treason: nextClone ? 1 : orig.treason || 1,
     perversity: orig.perversity ?? 25,
     credits: orig.credits ?? 100,
     skills: nextSkills,
@@ -1593,7 +1634,9 @@ async function savePlayer(card, orig, nextClone) {
   };
 
   if (nextClone && payload.clone_no > 6) {
-    alert(`注意：你已超過初始的 6 具複製人（目前第 ${payload.clone_no} 具）。依規則書第 25 頁，第 7 具起可能出現基因漂移，或須向技術服務部申請新一批備用複製人。`);
+    alert(
+      `注意：你已超過初始的 6 具複製人（目前第 ${payload.clone_no} 具）。依規則書第 25 頁，第 7 具起可能出現基因漂移，或須向技術服務部申請新一批備用複製人。`
+    );
   }
 
   setSync('儲存中...');
@@ -1622,16 +1665,18 @@ async function savePlayer(card, orig, nextClone) {
 function renderLogs() {
   const list = document.getElementById('logList');
   const stickBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-  list.innerHTML = state.logs.map((l) => {
-    const cls = `log-entry t-${escapeHtml(l.kind)} ${l.channel !== 'public' ? 'ch-private' : ''}`;
-    const chLabel = l.channel === 'public' ? '公開' : '私訊密報';
-    return `
+  list.innerHTML = state.logs
+    .map((l) => {
+      const cls = `log-entry t-${escapeHtml(l.kind)} ${l.channel !== 'public' ? 'ch-private' : ''}`;
+      const chLabel = l.channel === 'public' ? '公開' : '私訊密報';
+      return `
       <div class="${cls}">
         <div class="meta"><b>${escapeHtml(l.sender)}</b><span>[${chLabel}]</span><span>${escapeHtml(l.created_at || '')}</span></div>
         <div>${escapeHtml(l.content).replace(/\n/g, '<br>')}</div>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
   if (stickBottom || state.logs.length > lastLogCount) {
     list.scrollTop = list.scrollHeight;
   }
@@ -1640,13 +1685,17 @@ function renderLogs() {
 
 function renderAccusations() {
   const list = document.getElementById('accList');
-  list.innerHTML = state.accusations.map((a) => `
+  list.innerHTML = state.accusations
+    .map(
+      (a) => `
     <div class="record">
       <b>${escapeHtml(a.accuser)}</b> 指控 <b>${escapeHtml(a.target)}</b>：${escapeHtml(a.reason)}
       ${a.evidence ? `<div class="hint">證據：${escapeHtml(a.evidence)}</div>` : ''}
       <div class="hint">狀態：${escapeHtml(a.verdict)}</div>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
 }
 
 document.getElementById('rollBtn').addEventListener('click', async () => {
@@ -1734,7 +1783,7 @@ document.getElementById('sendOnlyBtn').addEventListener('click', async () => {
         room_id: ROOM_ID,
         system: SYSTEM,
         action: 'add_log',
-        channel: ch === 'private' ? (myRole || 'public') : 'public',
+        channel: ch === 'private' ? myRole || 'public' : 'public',
         kind: 'chat',
         sender: getCurrentSenderName(),
         content: msg
@@ -1787,7 +1836,9 @@ document.getElementById('startGameBtn')?.addEventListener('click', async () => {
     .filter((p) => p.role === 'pl1' || p.role === 'pl2')
     .filter((p) => !savedCompleteness(p, p.role !== myRole).complete);
   if (incomplete.length > 0) {
-    alert(`還不能開場：${incomplete.map((p) => `${labelRole(p.role)}尚缺 ${savedCompleteness(p, p.role !== myRole).missingLabels.join('、')}`).join('；')}。請完成創角並儲存後再開場。`);
+    alert(
+      `還不能開場：${incomplete.map((p) => `${labelRole(p.role)}尚缺 ${savedCompleteness(p, p.role !== myRole).missingLabels.join('、')}`).join('；')}。請完成創角並儲存後再開場。`
+    );
     updateModeUI();
     return;
   }
@@ -1834,6 +1885,8 @@ teamBoxEl?.addEventListener('input', onTeamEdit);
 teamBoxEl?.addEventListener('change', onTeamEdit);
 
 document.getElementById('modeToggleBtn')?.addEventListener('click', () => {
+  if (teamDirty && !confirm('角卡有未儲存的變更，切換後會消失，確定嗎？')) return;
+  teamDirty = false;
   creationModeOverride = isCreationMode ? 'toolbox' : 'creation';
   updateModeUI();
   renderTeam();
@@ -1846,7 +1899,6 @@ document.getElementById('refreshBtn').addEventListener('click', () => {
   fetchState(true);
 });
 
-// 記憶「朋友電腦報到須知」展開／收合狀態（預設展開）
 const ORIENTATION_KEY = 'kantrpg_paranoia_orientation_open_v1';
 const orientationGuideEl = document.getElementById('orientationGuide');
 if (orientationGuideEl) {

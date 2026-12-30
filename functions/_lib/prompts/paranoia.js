@@ -33,14 +33,19 @@ export function buildParanoiaPrompt({ room, players, recentLogs, callerRole, las
     專長: parseJsonSafe(p.specialties_json, []),
     公開裝備: p.public_gear,
     怪癖: p.tics,
-    秘密結社: p.secret_society,
-    結社階級: p.secret_degree,
-    變異能力: p.mutant_power,
-    隱藏Power: p.hidden_power_attr,
-    隱藏Access: p.hidden_access_attr
+    ...((callerRole === 'gm' || p.role === callerRole) && {
+      秘密結社: p.secret_society,
+      結社階級: p.secret_degree,
+      變異能力: p.mutant_power,
+      隱藏Power: p.hidden_power_attr,
+      隱藏Access: p.hidden_access_attr
+    })
   }))).join('\n');
 
-  const trimmedLogs = recentLogs.slice(-LOG_LIMIT);
+  const trimmedLogs = recentLogs.slice(-LOG_LIMIT).filter((l) =>
+    callerRole === 'gm' || l.channel === 'public' || l.channel === callerRole
+  );
+
   const logData = trimmedLogs
     .map((l) => safe({
       channel: l.channel,
@@ -50,16 +55,22 @@ export function buildParanoiaPrompt({ room, players, recentLogs, callerRole, las
     }))
     .join('\n');
 
-  // 優先使用明確傳入的 lastRoll，否則抓最近一筆 dice 紀錄
+  // 優先使用明確傳入的 lastRoll，否則只抓本次玩家在上一則對話後的最新擲骰
+  const me = players.find((p) => p.role === callerRole);
+  const myName = me?.name || String(callerRole).toUpperCase();
+  const mine = trimmedLogs.filter((l) => l.sender === myName);
+  const prevChat = mine.filter((l) => l.kind === 'chat').at(-2);
   const latestDiceLog = !lastRoll
-    ? [...trimmedLogs].reverse().find((l) => l.kind === 'dice')
+    ? mine.filter((l) => l.kind === 'dice' && (!prevChat || l.id > prevChat.id)).at(-1)
     : null;
 
   const diceLine = lastRoll
     ? `本回合實際擲骰結果：${safe(lastRoll)}`
     : latestDiceLog
       ? `最近擲骰紀錄：${safe(String(latestDiceLog.content ?? '').slice(0, LOG_CHARS))}`
-      : '本回合無已記錄的擲骰結果（若需要檢定，請要求玩家使用擲骰器擲骰，不可自行編造骰值）';
+      : '本回合玩家尚未擲骰';
+
+  const spare = Array.from({ length: 3 }, () => Math.floor(Math.random() * 20) + 1);
 
   const roles = players.map((p) => p.role).filter((r) => /^pl\d+$/.test(r));
   const deltaTemplate = roles
@@ -115,6 +126,7 @@ ${logData}
 ## 本回合
 本次玩家：${callerRole}
 ${diceLine}
+本回合備用骰值：${spare.join('、')}
 場景：${safe(room.scene_title || '未定')}
 緊張度：${room.tension ?? 6}/20
 幸福度：${room.happiness ?? 80}%

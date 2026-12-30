@@ -4,6 +4,8 @@ import { getPromptBuilder } from '../_lib/prompts/_index.js';
 const ROOM_ID_RE = /^[A-Z0-9_-]{2,20}$/;
 const LOG_LIMIT = 12;
 const MEMORY_MAX_CHARS = 1200;
+const MAX_MSG_CHARS = 1000;
+const COOLDOWN_SECONDS = 3;
 
 const VALID_WOUNDS = new Set([
   'Okay',
@@ -34,7 +36,11 @@ async function resolveCallerRole(db, room, roomId, system, token) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return Response.json({ error: '無效的 JSON 請求內容' }, { status: 400 });
+    }
+
     const {
       room_id,
       system = 'paranoia',
@@ -45,7 +51,7 @@ export async function onRequestPost({ request, env }) {
 
     const id = String(room_id || '').toUpperCase().trim();
     const safeSystem = String(system || 'paranoia').trim();
-    const safeMsg = String(message || '').trim();
+    const safeMsg = String(message || '').trim().slice(0, MAX_MSG_CHARS);
     const token = (request.headers.get('X-Player-Token') || '').trim();
 
     if (!id || !ROOM_ID_RE.test(id)) {
@@ -72,14 +78,29 @@ export async function onRequestPost({ request, env }) {
       return Response.json({ error: '無效的房間身分' }, { status: 403 });
     }
 
-    // 2. 載入該系統與房間下的所有玩家（用以確認發訊者名稱與產生 prompt）
+    // 簡易冷卻限制：避免連點造成重複呼叫與覆蓋
+    const lastAi = await env.DB.prepare(
+      `SELECT (unixepoch('now') - unixepoch(created_at)) AS elapsed
+       FROM logs
+       WHERE room_id = ? AND system = ? AND kind = 'computer'
+       ORDER BY id DESC LIMIT 1`
+    ).bind(id, safeSystem).first();
+
+    if (lastAi && typeof lastAi.elapsed === 'number' && lastAi.elapsed < COOLDOWN_SECONDS) {
+      return Response.json(
+        { error: `朋友電腦正在處理上一個指令，請等 ${COOLDOWN_SECONDS - lastAi.elapsed} 秒後再試` },
+        { status: 429 }
+      );
+    }
+
+    // 2. 載入玩家資料（用以確認發訊者名稱與產生 prompt）
     const { results: players } = await env.DB.prepare(
       `SELECT * FROM players WHERE room_id = ? AND system = ? ORDER BY role ASC`
     ).bind(id, safeSystem).all();
 
     const callerPlayer = players.find((p) => p.role === callerRole);
     const safeSender = callerRole === 'gm'
-      ? String(sender || 'GM').trim()
+      ? String(sender || '朋友電腦（主持）').trim().slice(0, 200)
       : (callerPlayer?.name || callerRole.toUpperCase());
 
     // 3. 限制玩家只能發送至 public 或自己的私訊頻道
@@ -87,26 +108,31 @@ export async function onRequestPost({ request, env }) {
       ? (channel === 'private' ? 'gm' : String(channel || 'public'))
       : (channel === 'private' || channel === callerRole ? callerRole : 'public');
 
-    // 先將本次行動寫入 D1 紀錄
-    await env.DB.prepare(
-      `INSERT INTO logs (room_id, system, channel, kind, sender, content)
-       VALUES (?, ?, ?, 'chat', ?, ?)`
-    ).bind(id, safeSystem, targetChannel, safeSender, safeMsg).run();
-
-    // 4. 撈取最近 12 筆紀錄並反轉為舊到新（與 paranoia.js 的 LOG_LIMIT 對齊）
-    const { results: recentLogs } = await env.DB.prepare(
+    // 4. 撈取最近紀錄並反轉為舊到新；先在記憶體加入本次訊息，避免 Gemini 失敗留下重複紀錄
+    const { results: dbRecentLogs } = await env.DB.prepare(
       `SELECT * FROM logs
        WHERE room_id = ? AND system = ?
        ORDER BY id DESC LIMIT ?`
-    ).bind(id, safeSystem, LOG_LIMIT).all();
+    ).bind(id, safeSystem, Math.max(1, LOG_LIMIT - 1)).all();
 
-    recentLogs.reverse();
+    dbRecentLogs.reverse();
+    const recentLogs = [
+      ...dbRecentLogs,
+      {
+        room_id: id,
+        system: safeSystem,
+        channel: targetChannel,
+        kind: 'chat',
+        sender: safeSender,
+        content: safeMsg
+      }
+    ];
 
-    // 5. 透過 _index.js 載入對應系統的提示詞（未註冊系統會直接拋錯）
+    // 5. 透過 _index.js 載入對應系統的提示詞
     const buildPrompt = getPromptBuilder(safeSystem);
     const systemPrompt = buildPrompt({ room, players, recentLogs, callerRole });
 
-    // 6. 伺服器端安全呼叫 Gemini API（紀錄已在 prompt 內，contents 僅放一句指令）
+    // 6. 呼叫 Gemini API（若失敗會直接進 catch，不會在資料庫留半套訊息）
     const ai = await callGemini({
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
@@ -119,7 +145,12 @@ export async function onRequestPost({ request, env }) {
       ]
     });
 
-    // 7. 寫入 AI 公開回覆與私訊回覆
+    // 7. Gemini 成功後，寫入玩家訊息與 AI 回覆
+    await env.DB.prepare(
+      `INSERT INTO logs (room_id, system, channel, kind, sender, content)
+       VALUES (?, ?, ?, 'chat', ?, ?)`
+    ).bind(id, safeSystem, targetChannel, safeSender, safeMsg).run();
+
     if (ai.public_reply) {
       await env.DB.prepare(
         `INSERT INTO logs (room_id, system, channel, kind, sender, content)
@@ -135,9 +166,17 @@ export async function onRequestPost({ request, env }) {
       ).bind(id, safeSystem, privateTarget, String(ai.private_reply)).run();
     }
 
-    // 8. 更新房間廣播／場景／記憶／緊張度／幸福度（memory 空字串不覆蓋）
-    const nextTension = Math.max(0, Math.min(20, (room.tension ?? 6) + clampInt(ai.tension_delta, -3, 3)));
-    const nextHappy = Math.max(0, Math.min(100, (room.happiness ?? 80) + clampInt(ai.happiness_delta, -10, 10)));
+    // 8. 重新讀取最新的 room 與 players，再計算 delta，避免覆蓋等待期間的其他更新
+    const freshRoom = await env.DB.prepare(
+      `SELECT * FROM rooms WHERE room_id = ? AND system = ?`
+    ).bind(id, safeSystem).first() || room;
+
+    const { results: freshPlayers } = await env.DB.prepare(
+      `SELECT * FROM players WHERE room_id = ? AND system = ? ORDER BY role ASC`
+    ).bind(id, safeSystem).all();
+
+    const nextTension = Math.max(0, Math.min(20, (freshRoom.tension ?? 6) + clampInt(ai.tension_delta, -3, 3)));
+    const nextHappy = Math.max(0, Math.min(100, (freshRoom.happiness ?? 80) + clampInt(ai.happiness_delta, -10, 10)));
     const nextMemory = (typeof ai.memory === 'string' && ai.memory.trim())
       ? ai.memory.trim().slice(0, MEMORY_MAX_CHARS)
       : '';
@@ -165,7 +204,7 @@ export async function onRequestPost({ request, env }) {
     const executedPlayers = [];
 
     if (ai.player_deltas && typeof ai.player_deltas === 'object') {
-      for (const p of players) {
+      for (const p of freshPlayers) {
         const d = ai.player_deltas[p.role];
         if (!d || typeof d !== 'object') continue;
 
